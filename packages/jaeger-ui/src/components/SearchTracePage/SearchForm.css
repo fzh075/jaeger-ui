@@ -76,6 +76,22 @@ SPDX-License-Identifier: Apache-2.0
   white-space: nowrap;
 }
 
+.SearchForm--nlRow {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.SearchForm--nlParseBtn {
+  min-width: 78px;
+}
+
+.SearchForm--nlHint {
+  color: var(--text-secondary);
+  font-size: 12px;
+  margin-top: 6px;
+}
+
 /* Reduce the default Ant Design Form.Item margin to make the form more compact */
 .SearchTracePage--find .ant-form-item {
   margin-bottom: 12px;

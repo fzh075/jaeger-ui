@@ -112,3 +112,36 @@ SPDX-License-Identifier: Apache-2.0
   margin-right: 0.25em;
   vertical-align: middle;
 }
+
+.TracePageHeader--noiseFilter {
+  align-items: center;
+  display: flex;
+  gap: 0.45rem;
+  margin-left: 0.5rem;
+}
+
+.TracePageHeader--noiseFilterLabel {
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.TracePageHeader--noiseFilterState {
+  color: var(--text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.TracePageHeader--noiseFilterClear {
+  padding: 0;
+}
+
+.TracePageHeader--noiseFilterError {
+  color: var(--feedback-error);
+  font-size: 12px;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

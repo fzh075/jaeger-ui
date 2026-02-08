@@ -29,6 +29,9 @@ import { useServices, useSpanNames } from '../../hooks/useTraceDiscovery';
 import { ReduxState } from '../../types';
 import { SearchQuery } from '../../types/search';
 import { fetchedState } from '../../constants';
+import JaegerAPI from '../../api/jaeger';
+import { IAICapabilities } from '../../types/ai-analysis';
+import { mapParsedQueryToSearchFormPatch } from '../../utils/ai-analysis';
 
 const FormItem = Form.Item;
 const Option = Select.Option;
@@ -384,6 +387,36 @@ export const SearchFormImpl: React.FC<ISearchFormImplProps> = ({
     const storedAdjustTimeEnabled = store.get(ADJUST_TIME_ENABLED_KEY);
     return storedAdjustTimeEnabled !== undefined ? storedAdjustTimeEnabled : Boolean(searchAdjustEndTime);
   });
+  // TODO(fzh075)
+  const [nlQuery, setNlQuery] = useState('');
+  const [nlParsing, setNlParsing] = useState(false);
+  const [nlError, setNlError] = useState<string | null>(null);
+  const [nlHint, setNlHint] = useState<{ confidence: number; explanation?: string } | null>(null);
+  const [aiCapabilities, setAiCapabilities] = useState<IAICapabilities | null>(null);
+  const [capabilitiesError, setCapabilitiesError] = useState<string | null>(null);
+  const [capabilitiesLoaded, setCapabilitiesLoaded] = useState(false);
+
+  useEffect(() => {
+    let isCancelled = false;
+    JaegerAPI.fetchAICapabilities()
+      .then(capabilities => {
+        if (!isCancelled) {
+          setAiCapabilities(capabilities);
+          setCapabilitiesError(null);
+          setCapabilitiesLoaded(true);
+        }
+      })
+      .catch(error => {
+        if (!isCancelled) {
+          setAiCapabilities(null);
+          setCapabilitiesError((error as Error).message || 'AI assistant is unavailable');
+          setCapabilitiesLoaded(true);
+        }
+      });
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
 
   const handleChange = useCallback((fieldData: Partial<ISearchFormFields>) => {
     setFormData(prev => {
@@ -400,6 +433,38 @@ export const SearchFormImpl: React.FC<ISearchFormImplProps> = ({
     store.set(ADJUST_TIME_ENABLED_KEY, checked);
   }, []);
 
+  const handleNLParse = useCallback(async () => {
+    const trimmedQuery = nlQuery.trim();
+    if (!trimmedQuery) return;
+
+    setNlParsing(true);
+    setNlError(null);
+    setNlHint(null);
+    try {
+      const response = await JaegerAPI.parseNLSearch({ query: trimmedQuery });
+      if (response.error) {
+        setNlError(response.error);
+        return;
+      }
+      const patch = mapParsedQueryToSearchFormPatch(response.parsed_query || {});
+      setFormData(prev => {
+        const next = { ...prev, ...patch };
+        if (patch.service && !patch.operation) {
+          next.operation = DEFAULT_OPERATION;
+        }
+        return next;
+      });
+      setNlHint({
+        confidence: response.confidence || 0,
+        explanation: response.explanation,
+      });
+    } catch (error) {
+      setNlError((error as Error).message || 'Failed to parse natural language query');
+    } finally {
+      setNlParsing(false);
+    }
+  }, [nlQuery]);
+
   const handleSubmit = useCallback(
     (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
@@ -413,6 +478,9 @@ export const SearchFormImpl: React.FC<ISearchFormImplProps> = ({
   const tz = selectedLookback === 'custom' ? new Date().toTimeString().replace(/^.*?GMT/, 'UTC') : null;
   const invalidDuration =
     validateDurationFields(formData.minDuration) || validateDurationFields(formData.maxDuration);
+  const aiNLSearchEnabled = Boolean(aiCapabilities?.nl_search);
+  const shouldShowCapabilityError = capabilitiesLoaded && !aiNLSearchEnabled && capabilitiesError;
+  const shouldShowDisabledHint = capabilitiesLoaded && !aiNLSearchEnabled && !capabilitiesError;
 
   if (isLoadingServices && services.length === 0 && !servicesError) {
     return <LoadingIndicator />;
@@ -420,6 +488,45 @@ export const SearchFormImpl: React.FC<ISearchFormImplProps> = ({
 
   return (
     <Form layout="vertical" onSubmitCapture={handleSubmit}>
+      <FormItem
+        label="Natural Language"
+        validateStatus={nlError ? 'error' : undefined}
+        help={
+          nlError ||
+          (shouldShowCapabilityError ? `AI assistant unavailable: ${capabilitiesError}` : undefined)
+        }
+      >
+        <div className="SearchForm--nlRow">
+          <Input
+            value={nlQuery}
+            disabled={submitting || nlParsing || !aiNLSearchEnabled}
+            placeholder="e.g. show me 500 errors from payment-service > 2s"
+            onChange={e => setNlQuery(e.target.value)}
+            onPressEnter={e => {
+              e.preventDefault();
+              handleNLParse();
+            }}
+          />
+          <Button
+            htmlType="button"
+            className="SearchForm--nlParseBtn"
+            loading={nlParsing}
+            disabled={submitting || nlParsing || !aiNLSearchEnabled || !nlQuery.trim()}
+            onClick={handleNLParse}
+          >
+            Parse
+          </Button>
+        </div>
+        {shouldShowDisabledHint && (
+          <div className="SearchForm--nlHint">AI natural language parsing is disabled on this instance.</div>
+        )}
+        {nlHint && (
+          <div className="SearchForm--nlHint">
+            Parsed with {(nlHint.confidence * 100).toFixed(0)}% confidence
+            {nlHint.explanation ? `: ${nlHint.explanation}` : '.'}
+          </div>
+        )}
+      </FormItem>
       <FormItem
         label={
           <span>

@@ -14,6 +14,8 @@ import { Hyperlink } from '../../../types/hyperlink';
 import './SpanDetailRow.css';
 
 type SpanDetailRowProps = {
+  aiExplainEnabled?: boolean;
+  aiStreamingEnabled?: boolean;
   color: string;
   columnDivision: number;
   detailState: DetailState;
@@ -55,6 +57,8 @@ const SpanDetailRow = React.memo((props: SpanDetailRowProps) => {
     linksGetter,
     eventItemToggle,
     useOtelTerms,
+    aiExplainEnabled,
+    aiStreamingEnabled,
   } = props;
   return (
     <TimelineRow className="detail-row">
@@ -87,6 +91,8 @@ const SpanDetailRow = React.memo((props: SpanDetailRowProps) => {
             currentViewRangeTime={currentViewRangeTime}
             traceDuration={traceDuration}
             useOtelTerms={useOtelTerms}
+            aiExplainEnabled={aiExplainEnabled}
+            aiStreamingEnabled={aiStreamingEnabled}
           />
         </div>
       </TimelineRow.Cell>

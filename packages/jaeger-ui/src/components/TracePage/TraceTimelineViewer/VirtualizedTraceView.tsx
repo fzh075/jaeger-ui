@@ -47,6 +47,9 @@ type RowState = {
 };
 
 type TVirtualizedTraceViewOwnProps = {
+  aiExplainEnabled?: boolean;
+  aiHiddenSpanIDs?: Set<string>;
+  aiStreamingEnabled?: boolean;
   currentViewRangeTime: [number, number];
   findMatchesIDs: Set<string> | TNil;
   scrollToFirstVisibleSpan: () => void;
@@ -94,12 +97,14 @@ const NUM_TICKS = 5;
 function generateRowStates(
   spans: ReadonlyArray<IOtelSpan> | TNil,
   childrenHiddenIDs: Set<string>,
-  detailStates: Map<string, DetailState | TNil>
+  detailStates: Map<string, DetailState | TNil>,
+  aiHiddenSpanIDs: Set<string> | TNil
 ): RowState[] {
   if (!spans) {
     return [];
   }
   let collapseDepth = null;
+  let noiseHiddenDepth = null;
   const rowStates = [];
   for (let i = 0; i < spans.length; i++) {
     const span = spans[i];
@@ -113,6 +118,16 @@ function generateRowStates(
       }
     }
     if (hidden) {
+      continue;
+    }
+    if (noiseHiddenDepth != null) {
+      if (depth > noiseHiddenDepth) {
+        continue;
+      }
+      noiseHiddenDepth = null;
+    }
+    if (aiHiddenSpanIDs && aiHiddenSpanIDs.has(spanID)) {
+      noiseHiddenDepth = depth;
       continue;
     }
     if (childrenHiddenIDs.has(spanID)) {
@@ -137,12 +152,13 @@ function generateRowStates(
 function generateRowStatesFromTrace(
   trace: IOtelTrace | TNil,
   childrenHiddenIDs: Set<string>,
-  detailStates: Map<string, DetailState | TNil>
+  detailStates: Map<string, DetailState | TNil>,
+  aiHiddenSpanIDs: Set<string> | TNil
 ): RowState[] {
   if (!trace) {
     return [];
   }
-  return generateRowStates(trace.spans, childrenHiddenIDs, detailStates);
+  return generateRowStates(trace.spans, childrenHiddenIDs, detailStates, aiHiddenSpanIDs);
 }
 
 function getCssClasses(currentViewRange: [number, number]) {
@@ -284,8 +300,8 @@ export class VirtualizedTraceViewImpl extends React.Component<VirtualizedTraceVi
   };
 
   getRowStates(): RowState[] {
-    const { childrenHiddenIDs, detailStates, trace } = this.props;
-    return memoizedGenerateRowStates(trace, childrenHiddenIDs, detailStates);
+    const { aiHiddenSpanIDs, childrenHiddenIDs, detailStates, trace } = this.props;
+    return memoizedGenerateRowStates(trace, childrenHiddenIDs, detailStates, aiHiddenSpanIDs);
   }
 
   getClippingCssClasses(): string {
@@ -537,6 +553,8 @@ export class VirtualizedTraceViewImpl extends React.Component<VirtualizedTraceVi
       trace,
       currentViewRangeTime,
       useOtelTerms,
+      aiExplainEnabled,
+      aiStreamingEnabled,
     } = this.props;
     const detailState = detailStates.get(spanID);
     if (!trace || !detailState) {
@@ -564,6 +582,8 @@ export class VirtualizedTraceViewImpl extends React.Component<VirtualizedTraceVi
           currentViewRangeTime={currentViewRangeTime}
           traceDuration={trace.duration}
           useOtelTerms={useOtelTerms}
+          aiExplainEnabled={aiExplainEnabled}
+          aiStreamingEnabled={aiStreamingEnabled}
         />
       </div>
     );

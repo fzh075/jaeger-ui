@@ -48,6 +48,9 @@ import TraceStatistics from './TraceStatistics/index';
 import TraceSpanView from './TraceSpanView/index';
 import TraceFlamegraph from './TraceFlamegraph/index';
 import { StorageCapabilities, TraceGraphConfig } from '../../types/config';
+import JaegerAPI from '../../api/jaeger';
+import { IAICapabilities } from '../../types/ai-analysis';
+import { classificationsToHiddenSpanIDs, spanToAISpanData } from '../../utils/ai-analysis';
 
 import './index.css';
 import memoizedTraceCriticalPath from './CriticalPath/index';
@@ -84,7 +87,13 @@ type TReduxProps = {
 type TProps = TDispatchProps & TOwnProps & TReduxProps;
 
 type TState = {
+  aiCapabilities: IAICapabilities | TNil;
+  aiCapabilitiesError: string | null;
   headerHeight: number | TNil;
+  noiseFilterEnabled: boolean;
+  noiseFilterError: string | null;
+  noiseFilterLoading: boolean;
+  noiseHiddenSpanIDs: Set<string>;
   slimView: boolean;
   viewType: ETraceViewType;
   viewRange: IViewRange;
@@ -123,6 +132,7 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
   state: TState;
 
   _headerElm: HTMLElement | TNil;
+  _isUnmounted: boolean;
   _filterSpans: typeof filterSpans;
   _searchBar = React.createRef<InputRef>();
   _scrollManager: ScrollManager;
@@ -132,7 +142,13 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
     super(props);
     const { embedded, trace } = props;
     this.state = {
+      aiCapabilities: null,
+      aiCapabilitiesError: null,
       headerHeight: null,
+      noiseFilterEnabled: false,
+      noiseFilterError: null,
+      noiseFilterLoading: false,
+      noiseHiddenSpanIDs: new Set<string>(),
       slimView: Boolean(embedded && embedded.timeline.collapseTitle),
       viewType: ETraceViewType.TraceTimelineViewer,
       viewRange: {
@@ -142,6 +158,7 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
       },
     };
     this._headerElm = null;
+    this._isUnmounted = false;
     this._filterSpans = _memoize(
       filterSpans,
       // Do not use the memo if the filter text or trace has changed.
@@ -157,7 +174,9 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
   }
 
   componentDidMount() {
+    this._isUnmounted = false;
     this.ensureTraceFetched();
+    this.fetchAICapabilities();
     this.updateViewRangeTime(0, 1);
     /* istanbul ignore if */
     if (!this._scrollManager) {
@@ -176,8 +195,9 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
     mergeShortcuts(shortcutCallbacks);
   }
 
-  componentDidUpdate({ id: prevID }: TProps) {
+  componentDidUpdate(prevProps: TProps) {
     const { id, trace } = this.props;
+    const { id: prevID } = prevProps;
 
     this._scrollManager.setTrace(trace && trace.data ? trace.data.asOtelTrace() : undefined);
 
@@ -189,10 +209,21 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
     if (prevID !== id) {
       this.updateViewRangeTime(0, 1);
       this.clearSearch();
+      this.clearNoiseFilter();
+      return;
+    }
+
+    const prevTraceID = prevProps.trace?.id;
+    const nextTraceID = this.props.trace?.id;
+    const traceJustLoaded =
+      prevProps.trace?.state !== fetchedState.DONE && this.props.trace?.state === fetchedState.DONE;
+    if (this.state.noiseFilterEnabled && (prevTraceID !== nextTraceID || traceJustLoaded) && trace?.data) {
+      this.classifyNoiseSpans(trace.data.asOtelTrace());
     }
   }
 
   componentWillUnmount() {
+    this._isUnmounted = true;
     resetShortcuts();
     cancelScroll();
     this._scrollManager.destroy();
@@ -296,6 +327,89 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
     }
   }
 
+  async fetchAICapabilities() {
+    try {
+      const capabilities = await JaegerAPI.fetchAICapabilities();
+      if (!this._isUnmounted) {
+        this.setState({
+          aiCapabilities: capabilities,
+          aiCapabilitiesError: null,
+        });
+      }
+    } catch (error) {
+      if (!this._isUnmounted) {
+        this.setState({
+          aiCapabilities: null,
+          aiCapabilitiesError: (error as Error).message || 'AI capabilities unavailable',
+        });
+      }
+    }
+  }
+
+  clearNoiseFilter = () => {
+    this.setState({
+      noiseFilterEnabled: false,
+      noiseFilterError: null,
+      noiseFilterLoading: false,
+      noiseHiddenSpanIDs: new Set<string>(),
+    });
+  };
+
+  classifyNoiseSpans = async (traceData?: IOtelTrace) => {
+    const activeTrace = traceData || this.props.trace?.data?.asOtelTrace();
+    if (!activeTrace) return;
+
+    this.setState({
+      noiseFilterLoading: true,
+      noiseFilterError: null,
+      noiseHiddenSpanIDs: new Set<string>(),
+    });
+    try {
+      const response = await JaegerAPI.classifySpans({
+        spans: activeTrace.spans.map(span => spanToAISpanData(span)),
+      });
+      if (response.error) {
+        throw new Error(response.error);
+      }
+      if (this._isUnmounted) return;
+      this.setState({
+        noiseFilterEnabled: true,
+        noiseFilterLoading: false,
+        noiseHiddenSpanIDs: classificationsToHiddenSpanIDs(activeTrace, response.classifications || {}),
+      });
+    } catch (error) {
+      if (this._isUnmounted) return;
+      this.setState({
+        noiseFilterEnabled: false,
+        noiseFilterError: (error as Error).message || 'Failed to classify trace spans',
+        noiseFilterLoading: false,
+        noiseHiddenSpanIDs: new Set<string>(),
+      });
+    }
+  };
+
+  toggleNoiseFilter = (enabled: boolean) => {
+    if (!enabled) {
+      this.clearNoiseFilter();
+      return;
+    }
+    if (!this.state.aiCapabilities?.smart_filter) {
+      this.setState({
+        noiseFilterEnabled: false,
+        noiseFilterError: 'AI noise filtering is unavailable',
+      });
+      return;
+    }
+    this.setState(
+      {
+        noiseFilterEnabled: true,
+      },
+      () => {
+        this.classifyNoiseSpans();
+      }
+    );
+  };
+
   focusUiFindMatches = () => {
     const { trace, focusUiFindMatches, uiFind } = this.props;
     if (trace && trace.data) {
@@ -328,7 +442,18 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
       traceGraphConfig,
       location: { state: locationState },
     } = this.props;
-    const { slimView, viewType, headerHeight, viewRange } = this.state;
+    const {
+      aiCapabilities,
+      aiCapabilitiesError,
+      noiseFilterEnabled,
+      noiseFilterError,
+      noiseFilterLoading,
+      noiseHiddenSpanIDs,
+      slimView,
+      viewType,
+      headerHeight,
+      viewRange,
+    } = this.state;
     if (!trace || trace.state === fetchedState.LOADING) {
       return <LoadingIndicator className="u-mt-vast" centered />;
     }
@@ -336,6 +461,7 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
     if (trace.state === fetchedState.ERROR || !data) {
       return <ErrorMessage className="ub-m3" error={trace.error || 'Unknown error'} />;
     }
+    const traceData = data.asOtelTrace();
 
     let findCount = 0;
     let graphFindMatches: Set<string> | null | undefined;
@@ -377,27 +503,40 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
       showShortcutsHelp: !isEmbedded,
       showStandaloneLink: isEmbedded,
       showViewOptions: !isEmbedded,
+      showNoiseFilter:
+        !isEmbedded &&
+        viewType === ETraceViewType.TraceTimelineViewer &&
+        Boolean(aiCapabilities?.smart_filter),
+      noiseFilterEnabled,
+      noiseFilterLoading,
+      noiseFilterHiddenCount: noiseHiddenSpanIDs.size,
+      noiseFilterError: noiseFilterError || aiCapabilitiesError,
+      onNoiseFilterToggle: this.toggleNoiseFilter,
+      onClearNoiseFilter: this.clearNoiseFilter,
       toSearch: (locationState && locationState.fromSearch) || null,
-      trace: data.asOtelTrace(),
+      trace: traceData,
       updateNextViewRangeTime: this.updateNextViewRangeTime,
       updateViewRangeTime: this.updateViewRangeTime,
       useOtelTerms: this.props.useOtelTerms,
     };
 
     let view;
-    const criticalPath = criticalPathEnabled ? memoizedTraceCriticalPath(data.asOtelTrace()) : [];
+    const criticalPath = criticalPathEnabled ? memoizedTraceCriticalPath(traceData) : [];
     if (ETraceViewType.TraceTimelineViewer === viewType && headerHeight) {
       view = (
         <TraceTimelineViewer
           registerAccessors={this._scrollManager.setAccessors}
           scrollToFirstVisibleSpan={this._scrollManager.scrollToFirstVisibleSpan}
           findMatchesIDs={spanFindMatches}
-          trace={data.asOtelTrace()}
+          trace={traceData}
           criticalPath={criticalPath}
           updateNextViewRangeTime={this.updateNextViewRangeTime}
           updateViewRangeTime={this.updateViewRangeTime}
           viewRange={viewRange}
           useOtelTerms={this.props.useOtelTerms}
+          aiExplainEnabled={Boolean(aiCapabilities?.span_explanation)}
+          aiStreamingEnabled={Boolean(aiCapabilities?.streaming)}
+          aiHiddenSpanIDs={noiseFilterEnabled ? noiseHiddenSpanIDs : undefined}
         />
       );
     } else if (ETraceViewType.TraceGraph === viewType && headerHeight) {
@@ -414,7 +553,7 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
     } else if (ETraceViewType.TraceStatistics === viewType && headerHeight) {
       view = (
         <TraceStatistics
-          trace={data.asOtelTrace()}
+          trace={traceData}
           uiFindVertexKeys={spanFindMatches}
           uiFind={uiFind}
           useOtelTerms={this.props.useOtelTerms}
@@ -423,7 +562,7 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
     } else if (ETraceViewType.TraceSpansView === viewType && headerHeight) {
       view = (
         <TraceSpanView
-          trace={data.asOtelTrace()}
+          trace={traceData}
           uiFindVertexKeys={spanFindMatches}
           uiFind={uiFind}
           useOtelTerms={this.props.useOtelTerms}

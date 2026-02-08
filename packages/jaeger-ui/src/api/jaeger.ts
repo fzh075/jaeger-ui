@@ -8,6 +8,16 @@ import queryString from 'query-string';
 
 import getConfig from '../utils/config/get-config';
 import prefixUrl from '../utils/prefix-url';
+import {
+  IAICapabilities,
+  IClassifyRequest,
+  IClassifyResponse,
+  INLSearchRequest,
+  INLSearchResponse,
+  ISSEHandlers,
+  ISpanExplainRequest,
+  ISpanExplainResponse,
+} from '../types/ai-analysis';
 
 dayjs.extend(_duration);
 
@@ -24,6 +34,8 @@ type FetchOptions = {
   method?: string;
   body?: string;
   credentials?: RequestCredentials;
+  headers?: HeadersInit;
+  signal?: AbortSignal;
 };
 
 // export for tests
@@ -84,9 +96,96 @@ function getJSON(url: string, options: FetchOptions = {}): Promise<any> {
   });
 }
 
+async function streamSSE(
+  url: string,
+  body: string,
+  handlers: ISSEHandlers,
+  signal?: AbortSignal
+): Promise<void> {
+  const response = await fetch(url, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'text/event-stream',
+    },
+    body,
+    signal,
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(errorText || `HTTP ${response.status} ${response.statusText}`);
+  }
+  if (!response.body) {
+    throw new Error('Streaming response body is not available');
+  }
+
+  const decoder = new TextDecoder();
+  const reader = response.body.getReader();
+  let buffer = '';
+  let currentEvent = 'message';
+  let dataLines: string[] = [];
+
+  const dispatchEvent = () => {
+    if (!dataLines.length && currentEvent !== 'done') {
+      currentEvent = 'message';
+      return;
+    }
+    const data = dataLines.join('\n');
+    if (currentEvent === 'error') {
+      handlers.onError?.(new Error(data || 'Stream returned an error event'));
+    } else if (currentEvent === 'done') {
+      handlers.onDone?.();
+    } else {
+      handlers.onChunk?.(data);
+    }
+    currentEvent = 'message';
+    dataLines = [];
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      if (buffer || dataLines.length) {
+        const remaining = buffer.trim();
+        if (remaining) {
+          if (remaining.startsWith('data:')) {
+            dataLines.push(remaining.slice(5).trim());
+          } else {
+            dataLines.push(remaining);
+          }
+        }
+        dispatchEvent();
+      }
+      break;
+    }
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+
+    lines.forEach(rawLine => {
+      const line = rawLine.replace(/\r$/, '');
+      if (!line) {
+        dispatchEvent();
+        return;
+      }
+      if (line.startsWith('event:')) {
+        currentEvent = line.slice(6).trim();
+        return;
+      }
+      if (line.startsWith('data:')) {
+        dataLines.push(line.slice(5).trim());
+      }
+    });
+  }
+}
+
 export const DEFAULT_API_ROOT = prefixUrl('/api/');
 export const ANALYTICS_ROOT = prefixUrl('/analytics/');
 export const QUALITY_METRICS_ROOT = prefixUrl(getConfig().qualityMetrics?.apiEndpoint || '');
+export const AI_ANALYSIS_ROOT = prefixUrl('/api/ai-analysis/');
 export const DEFAULT_DEPENDENCY_LOOKBACK = dayjs.duration(1, 'weeks').asMilliseconds();
 
 const JaegerAPI = {
@@ -135,6 +234,43 @@ const JaegerAPI = {
     return getJSON(`${this.apiRoot}metrics/${metricType}`, {
       query: `${servicesName}&${queryString.stringify(query)}`,
     }).then((d: any) => ({ ...d, quantile: query.quantile }));
+  },
+  fetchAICapabilities(): Promise<IAICapabilities> {
+    return getJSON(`${AI_ANALYSIS_ROOT}capabilities`);
+  },
+  parseNLSearch(payload: INLSearchRequest): Promise<INLSearchResponse> {
+    return getJSON(`${AI_ANALYSIS_ROOT}search`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  },
+  explainSpan(payload: ISpanExplainRequest): Promise<ISpanExplainResponse> {
+    return getJSON(`${AI_ANALYSIS_ROOT}explain/span`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+  },
+  explainSpanStream(
+    payload: ISpanExplainRequest,
+    handlers: ISSEHandlers,
+    signal?: AbortSignal
+  ): Promise<void> {
+    return streamSSE(`${AI_ANALYSIS_ROOT}explain/span/stream`, JSON.stringify(payload), handlers, signal);
+  },
+  classifySpans(payload: IClassifyRequest): Promise<IClassifyResponse> {
+    return getJSON(`${AI_ANALYSIS_ROOT}classify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
   },
 };
 

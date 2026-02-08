@@ -35,6 +35,33 @@ jest.mock('../../hooks/useTraceDiscovery', () => ({
     isLoading: false,
   })),
 }));
+jest.mock('../../api/jaeger', () => ({
+  __esModule: true,
+  default: {
+    fetchAICapabilities: jest.fn(() =>
+      Promise.resolve({
+        nl_search: true,
+        span_explanation: false,
+        smart_filter: false,
+        streaming: false,
+        provider: 'mock',
+        model: 'mock',
+      })
+    ),
+    parseNLSearch: jest.fn(() =>
+      Promise.resolve({
+        parsed_query: {
+          service_name: 'svcA',
+          has_errors: true,
+          attributes: {
+            'http.status_code': '500',
+          },
+        },
+        confidence: 0.9,
+      })
+    ),
+  },
+}));
 
 import React from 'react';
 import { render, fireEvent, waitFor, cleanup } from '@testing-library/react';
@@ -45,6 +72,7 @@ import queryString from 'query-string';
 import store from 'store';
 import * as jaegerApiActions from '../../actions/jaeger-api';
 import SearchableSelect from '../common/SearchableSelect';
+import JaegerAPI from '../../api/jaeger';
 
 import {
   applyAdjustTime,
@@ -553,6 +581,24 @@ describe('<SearchForm>', () => {
     fireEvent.change(tagsInput, { target: { value: 'new=tag' } });
 
     expect(tagsInput.value).toBe('new=tag');
+  });
+
+  it('parses natural language query and backfills fields', async () => {
+    const { container, getByText, getByTestId } = render(<SearchForm {...defaultProps} />);
+    const nlInput = container.querySelector('input[placeholder*="payment-service"]');
+    fireEvent.change(nlInput, { target: { value: 'show errors in svcA with 500' } });
+
+    await waitFor(() => expect(getByText('Parse')).not.toBeDisabled());
+    fireEvent.click(getByText('Parse'));
+
+    await waitFor(() =>
+      expect(JaegerAPI.parseNLSearch).toHaveBeenCalledWith({ query: 'show errors in svcA with 500' })
+    );
+    expect(getByTestId('mock-select-service').getAttribute('data-value')).toBe('svcA');
+
+    const tagsInput = container.querySelector('input[name="tags"]');
+    expect(tagsInput.value).toContain('error=true');
+    expect(tagsInput.value).toContain('http.status_code=500');
   });
 
   it('prevents default form submission behavior', async () => {

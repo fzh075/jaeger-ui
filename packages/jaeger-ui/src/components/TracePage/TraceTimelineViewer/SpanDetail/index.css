@@ -52,3 +52,44 @@ SPDX-License-Identifier: Apache-2.0
 .AccordianWarnings--label {
   color: var(--feedback-warning);
 }
+
+.SpanDetail--aiExplain {
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+  margin-bottom: 0.5rem;
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+}
+
+.SpanDetail--aiExplainButton {
+  margin-bottom: 0.5rem;
+}
+
+.SpanDetail--aiExplainError {
+  color: var(--feedback-error);
+  font-size: 12px;
+}
+
+.SpanDetail--aiExplainCard {
+  background: var(--surface-secondary);
+  border-radius: 4px;
+  padding: 0.5rem;
+}
+
+.SpanDetail--aiExplainSummary {
+  margin-bottom: 0.35rem;
+}
+
+.SpanDetail--aiExplainText {
+  line-height: 1.4;
+  margin-bottom: 0.4rem;
+}
+
+.SpanDetail--aiExplainSection {
+  margin-top: 0.35rem;
+}
+
+.SpanDetail--aiExplainSection ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.2rem;
+}

@@ -2,9 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 
 jest.mock('../utils');
+jest.mock('../../../../api/jaeger', () => ({
+  __esModule: true,
+  default: {
+    explainSpan: jest.fn(),
+    explainSpanStream: jest.fn(),
+  },
+}));
 
 import React from 'react';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 
 import DetailState from './DetailState';
@@ -13,6 +20,7 @@ import { formatDuration } from '../utils';
 import traceGenerator from '../../../../demo/trace-generators';
 import transformTraceData from '../../../../model/transform-trace-data';
 import OtelSpanFacade from '../../../../model/OtelSpanFacade';
+import JaegerAPI from '../../../../api/jaeger';
 
 jest.mock('./AccordionAttributes', () => {
   return function MockAccordionAttributes({ label, onToggle }) {
@@ -98,6 +106,11 @@ describe('<SpanDetail>', () => {
   beforeEach(() => {
     formatDuration.mockReset();
     formatDuration.mockImplementation(duration => `${duration}ms`);
+    JaegerAPI.explainSpan.mockResolvedValue({
+      summary: 'test summary',
+      explanation: 'test explanation',
+    });
+    JaegerAPI.explainSpanStream.mockResolvedValue();
 
     const rawTrace = traceGenerator.trace({ numberOfSpans: 1 });
     spanData = rawTrace.spans[0];
@@ -190,6 +203,20 @@ describe('<SpanDetail>', () => {
   it('renders the component successfully without errors', () => {
     render(<SpanDetail {...props} />);
     expect(screen.getByRole('heading', { level: 2 })).toBeInTheDocument();
+  });
+
+  it('renders explain controls when AI explain is enabled', () => {
+    render(<SpanDetail {...props} aiExplainEnabled />);
+    expect(screen.getByRole('button', { name: 'Explain Span' })).toBeInTheDocument();
+  });
+
+  it('requests and renders span explanation', async () => {
+    render(<SpanDetail {...props} aiExplainEnabled />);
+    fireEvent.click(screen.getByRole('button', { name: 'Explain Span' }));
+
+    await waitFor(() => expect(JaegerAPI.explainSpan).toHaveBeenCalled());
+    expect(screen.getByText(/Summary:/)).toBeInTheDocument();
+    expect(screen.getByText('test explanation')).toBeInTheDocument();
   });
 
   it('displays the span operation name as the main heading', () => {

@@ -1,0 +1,91 @@
+// Copyright (c) 2026 The Jaeger Authors.
+// SPDX-License-Identifier: Apache-2.0
+
+export type IAICapabilities = {
+  nl_search: boolean;
+  span_explanation: boolean;
+  smart_filter: boolean;
+  streaming: boolean;
+  provider: string;
+  model: string;
+};
+
+export type INLSearchRequest = {
+  query: string;
+  language?: string;
+};
+
+export type IParsedQuery = {
+  service_name?: string;
+  span_name?: string;
+  duration_min?: string;
+  duration_max?: string;
+  has_errors?: boolean;
+  start_time_min?: string;
+  start_time_max?: string;
+  attributes?: Record<string, string>;
+  limit?: number;
+};
+
+export type INLSearchResponse = {
+  parsed_query: IParsedQuery;
+  confidence: number;
+  explanation?: string;
+  error?: string;
+};
+
+export type ISpanEventData = {
+  name: string;
+  timestamp: string;
+  attributes?: Record<string, string>;
+};
+
+export type ISpanData = {
+  trace_id: string;
+  span_id: string;
+  service_name: string;
+  operation_name: string;
+  duration: string;
+  status: string;
+  status_message?: string;
+  attributes?: Record<string, string>;
+  events?: ISpanEventData[];
+  parent_span_id?: string;
+  children?: number;
+};
+
+export type ISpanExplainRequest = {
+  span_data: ISpanData;
+  context?: string;
+  language?: string;
+};
+
+export type ISpanExplainResponse = {
+  explanation: string;
+  summary?: string;
+  possible_causes?: string[];
+  suggestions?: string[];
+  error?: string;
+};
+
+export type IClassifyRequest = {
+  spans: ISpanData[];
+};
+
+export type ISpanClassification = {
+  category: string;
+  is_noise: boolean;
+  importance: number;
+  reason?: string;
+};
+
+export type IClassifyResponse = {
+  classifications: Record<string, ISpanClassification>;
+  error?: string;
+};
+
+export type ISSEHandlers = {
+  onChunk?: (chunk: string) => void;
+  onDone?: () => void;
+  onError?: (error: Error) => void;
+};

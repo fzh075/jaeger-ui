@@ -54,6 +54,22 @@ jest.mock('./CriticalPath/index');
 jest.mock('../common/ErrorMessage', () => () => <div data-testid="error-message">Error</div>);
 jest.mock('../common/LoadingIndicator', () => () => <div data-testid="loading-indicator">Loading</div>);
 jest.mock('./ArchiveNotifier', () => () => <div data-testid="archive-notifier">ArchiveNotifier</div>);
+jest.mock('../../api/jaeger', () => ({
+  __esModule: true,
+  default: {
+    fetchAICapabilities: jest.fn(() =>
+      Promise.resolve({
+        nl_search: false,
+        span_explanation: false,
+        smart_filter: false,
+        streaming: false,
+        provider: 'mock',
+        model: 'mock',
+      })
+    ),
+    classifySpans: jest.fn(() => Promise.resolve({ classifications: {} })),
+  },
+}));
 
 import React from 'react';
 import { render, screen } from '@testing-library/react';

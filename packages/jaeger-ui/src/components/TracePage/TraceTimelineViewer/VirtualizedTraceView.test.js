@@ -258,6 +258,17 @@ describe('<VirtualizedTraceViewImpl>', () => {
       expect(instance.mapRowIndexToSpanIndex(2)).toBe(4);
       expect(instance.mapRowIndexToSpanIndex(3)).toBe(5);
     });
+
+    it('skips rows hidden by AI noise filter', () => {
+      const hiddenSpanID = trace.spans[1].spanID;
+      const props = {
+        ...mockProps,
+        aiHiddenSpanIDs: new Set([hiddenSpanID]),
+      };
+      instance = createTestInstance(props);
+
+      expect(instance.getRowStates().find(row => row.span.spanID === hiddenSpanID)).toBeUndefined();
+    });
   });
 
   describe('mapSpanIndexToRowIndex() maps span index to row index', () => {

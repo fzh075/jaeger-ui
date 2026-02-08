@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import '@testing-library/jest-dom';
 import TracePageHeaderWithRef, {
@@ -277,6 +277,30 @@ describe('<TracePageHeader>', () => {
         </MemoryRouter>
       );
       expect(screen.queryAllByRole('link')).toHaveLength(0);
+    });
+
+    it('shows and toggles AI noise filter controls', () => {
+      const onNoiseFilterToggle = jest.fn();
+      const onClearNoiseFilter = jest.fn();
+
+      wrapper.rerender(
+        <MemoryRouter>
+          <TracePageHeader
+            {...defaultProps}
+            showNoiseFilter
+            noiseFilterEnabled
+            noiseFilterHiddenCount={3}
+            onNoiseFilterToggle={onNoiseFilterToggle}
+            onClearNoiseFilter={onClearNoiseFilter}
+          />
+        </MemoryRouter>
+      );
+
+      expect(screen.getByText('Hide AI Noise')).toBeInTheDocument();
+      expect(screen.getByText('Hidden 3 spans')).toBeInTheDocument();
+
+      fireEvent.click(screen.getByText('Show all'));
+      expect(onClearNoiseFilter).toHaveBeenCalledTimes(1);
     });
   });
   describe('<TracePageHeaderWithRef>', () => {

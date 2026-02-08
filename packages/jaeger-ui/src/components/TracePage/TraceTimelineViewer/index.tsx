@@ -26,6 +26,9 @@ type TDispatchProps = {
 };
 
 type TProps = TDispatchProps & {
+  aiExplainEnabled?: boolean;
+  aiHiddenSpanIDs?: Set<string>;
+  aiStreamingEnabled?: boolean;
   registerAccessors: (accessors: Accessors) => void;
   findMatchesIDs: Set<string> | TNil;
   scrollToFirstVisibleSpan: () => void;

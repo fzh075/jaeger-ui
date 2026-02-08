@@ -1,0 +1,104 @@
+// Copyright (c) 2026 The Jaeger Authors.
+// SPDX-License-Identifier: Apache-2.0
+
+import traceGenerator from '../demo/trace-generators';
+import transformTraceData from '../model/transform-trace-data';
+import { ISpanClassification } from '../types/ai-analysis';
+import spanAncestorIds from './span-ancestor-ids';
+import {
+  classificationsToHiddenSpanIDs,
+  mapParsedQueryToSearchFormPatch,
+  parseStreamedExplainResponse,
+  spanToAISpanData,
+} from './ai-analysis';
+
+describe('mapParsedQueryToSearchFormPatch()', () => {
+  it('maps parsed fields to search form fields', () => {
+    const patch = mapParsedQueryToSearchFormPatch({
+      service_name: 'payment-service',
+      span_name: 'POST /checkout',
+      duration_min: '2s',
+      duration_max: '8s',
+      has_errors: true,
+      limit: 50,
+      attributes: {
+        'http.status_code': '500',
+      },
+    });
+
+    expect(patch.service).toBe('payment-service');
+    expect(patch.operation).toBe('POST /checkout');
+    expect(patch.minDuration).toBe('2s');
+    expect(patch.maxDuration).toBe('8s');
+    expect(patch.resultsLimit).toBe('50');
+    expect(patch.tags).toContain('error=true');
+    expect(patch.tags).toContain('http.status_code=500');
+  });
+});
+
+describe('parseStreamedExplainResponse()', () => {
+  it('parses structured JSON response from stream text', () => {
+    const response = parseStreamedExplainResponse(
+      '{"summary":"slow query","explanation":"query took 3s","possible_causes":["missing index"],"suggestions":["add index"]}'
+    );
+
+    expect(response.summary).toBe('slow query');
+    expect(response.explanation).toBe('query took 3s');
+    expect(response.possible_causes).toEqual(['missing index']);
+    expect(response.suggestions).toEqual(['add index']);
+  });
+
+  it('falls back to plain explanation when stream is not JSON', () => {
+    const response = parseStreamedExplainResponse('This span is slow because of DB lock contention.');
+    expect(response.explanation).toBe('This span is slow because of DB lock contention.');
+  });
+});
+
+describe('spanToAISpanData()', () => {
+  it('converts OTEL span into AI payload shape', () => {
+    const transformed = transformTraceData(traceGenerator.trace({ numberOfSpans: 3 }));
+    if (!transformed) throw new Error('transformed trace should be available');
+    const trace = transformed.asOtelTrace();
+    if (!trace) throw new Error('trace should be available');
+    const span = trace.spans[0];
+    const data = spanToAISpanData(span);
+
+    expect(data.trace_id).toBe(span.traceID);
+    expect(data.span_id).toBe(span.spanID);
+    expect(data.service_name).toBe(span.resource.serviceName);
+    expect(data.operation_name).toBe(span.name);
+    expect(data.status).toBe(span.status.code);
+    expect(data.children).toBe(span.childSpans.length);
+  });
+});
+
+describe('classificationsToHiddenSpanIDs()', () => {
+  it('keeps ancestors of visible spans', () => {
+    const transformed = transformTraceData(traceGenerator.trace({ numberOfSpans: 8 }));
+    if (!transformed) throw new Error('transformed trace should be available');
+    const trace = transformed.asOtelTrace();
+    if (!trace) throw new Error('trace should be available');
+    const targetSpan = trace.spans[trace.spans.length - 1];
+    const classifications = trace.spans.reduce(
+      (acc, span) => {
+        acc[span.spanID] = {
+          category: 'infrastructure',
+          is_noise: true,
+          importance: 0.1,
+        };
+        return acc;
+      },
+      {} as Record<string, ISpanClassification>
+    );
+    classifications[targetSpan.spanID] = {
+      category: 'business',
+      is_noise: false,
+      importance: 0.9,
+    };
+
+    const hiddenSpanIDs = classificationsToHiddenSpanIDs(trace, classifications);
+    spanAncestorIds(targetSpan).forEach(ancestorID => {
+      expect(hiddenSpanIDs.has(ancestorID)).toBe(false);
+    });
+  });
+});
