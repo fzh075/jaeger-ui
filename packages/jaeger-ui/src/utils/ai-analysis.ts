@@ -123,7 +123,6 @@ export function parseStreamedExplainResponse(rawText: string): ISpanExplainRespo
       summary: parsed.summary,
       possible_causes: parsed.possible_causes,
       suggestions: parsed.suggestions,
-      error: parsed.error,
     };
   } catch {
     return {

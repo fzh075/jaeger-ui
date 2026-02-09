@@ -368,9 +368,6 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
       const response = await JaegerAPI.classifySpans({
         spans: activeTrace.spans.map(span => spanToAISpanData(span)),
       });
-      if (response.error) {
-        throw new Error(response.error);
-      }
       if (this._isUnmounted) return;
       this.setState({
         noiseFilterEnabled: true,
@@ -393,7 +390,7 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
       this.clearNoiseFilter();
       return;
     }
-    if (!this.state.aiCapabilities?.smart_filter) {
+    if (!this.state.aiCapabilities?.features?.smart_filter) {
       this.setState({
         noiseFilterEnabled: false,
         noiseFilterError: 'AI noise filtering is unavailable',
@@ -506,7 +503,7 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
       showNoiseFilter:
         !isEmbedded &&
         viewType === ETraceViewType.TraceTimelineViewer &&
-        Boolean(aiCapabilities?.smart_filter),
+        Boolean(aiCapabilities?.features?.smart_filter),
       noiseFilterEnabled,
       noiseFilterLoading,
       noiseFilterHiddenCount: noiseHiddenSpanIDs.size,
@@ -534,7 +531,7 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
           updateViewRangeTime={this.updateViewRangeTime}
           viewRange={viewRange}
           useOtelTerms={this.props.useOtelTerms}
-          aiExplainEnabled={Boolean(aiCapabilities?.span_explanation)}
+          aiExplainEnabled={Boolean(aiCapabilities?.features?.span_explanation)}
           aiStreamingEnabled={Boolean(aiCapabilities?.streaming)}
           aiHiddenSpanIDs={noiseFilterEnabled ? noiseHiddenSpanIDs : undefined}
         />

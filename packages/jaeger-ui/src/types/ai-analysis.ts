@@ -1,13 +1,30 @@
 // Copyright (c) 2026 The Jaeger Authors.
 // SPDX-License-Identifier: Apache-2.0
 
-export type IAICapabilities = {
+export type IAIAnalysisFeatures = {
   nl_search: boolean;
   span_explanation: boolean;
   smart_filter: boolean;
+};
+
+export type IAICapabilities = {
+  features: IAIAnalysisFeatures;
   streaming: boolean;
   provider: string;
   model: string;
+  request_timeout_ms: number;
+  max_input_bytes: number;
+};
+
+export type IApiMeta = {
+  provider?: string;
+  model?: string;
+  latency_ms?: number;
+};
+
+export type IApiEnvelope<T> = {
+  data: T;
+  meta?: IApiMeta;
 };
 
 export type INLSearchRequest = {
@@ -31,7 +48,6 @@ export type INLSearchResponse = {
   parsed_query: IParsedQuery;
   confidence: number;
   explanation?: string;
-  error?: string;
 };
 
 export type ISpanEventData = {
@@ -65,7 +81,6 @@ export type ISpanExplainResponse = {
   summary?: string;
   possible_causes?: string[];
   suggestions?: string[];
-  error?: string;
 };
 
 export type IClassifyRequest = {
@@ -81,7 +96,6 @@ export type ISpanClassification = {
 
 export type IClassifyResponse = {
   classifications: Record<string, ISpanClassification>;
-  error?: string;
 };
 
 export type ISSEHandlers = {

@@ -250,7 +250,7 @@ describe('ai analysis APIs', () => {
   it('parseNLSearch() should POST NL query', () => {
     const payload = { query: 'show errors in payment-service > 2s' };
     JaegerAPI.parseNLSearch(payload);
-    expect(fetchMock).toHaveBeenLastCalledWith(`${AI_ANALYSIS_ROOT}search`, {
+    expect(fetchMock).toHaveBeenLastCalledWith(`${AI_ANALYSIS_ROOT}nl-search/parse`, {
       ...defaultOptions,
       method: 'POST',
       headers: {
@@ -272,7 +272,7 @@ describe('ai analysis APIs', () => {
       },
     };
     JaegerAPI.explainSpan(payload);
-    expect(fetchMock).toHaveBeenLastCalledWith(`${AI_ANALYSIS_ROOT}explain/span`, {
+    expect(fetchMock).toHaveBeenLastCalledWith(`${AI_ANALYSIS_ROOT}spans/explain`, {
       ...defaultOptions,
       method: 'POST',
       headers: {
@@ -296,7 +296,7 @@ describe('ai analysis APIs', () => {
       ],
     };
     JaegerAPI.classifySpans(payload);
-    expect(fetchMock).toHaveBeenLastCalledWith(`${AI_ANALYSIS_ROOT}classify`, {
+    expect(fetchMock).toHaveBeenLastCalledWith(`${AI_ANALYSIS_ROOT}spans/classify`, {
       ...defaultOptions,
       method: 'POST',
       headers: {

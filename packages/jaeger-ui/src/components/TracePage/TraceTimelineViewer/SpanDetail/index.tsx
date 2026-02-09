@@ -160,19 +160,16 @@ export default function SpanDetail(props: SpanDetailProps) {
           }
 
           const parsed = parseStreamedExplainResponse(streamedText);
-          if (parsed.error) throw new Error(parsed.error);
           setExplainResult(parsed);
         } catch (streamError) {
           if ((streamError as Error).name === 'AbortError') {
             throw streamError;
           }
           const fallback = await JaegerAPI.explainSpan(request);
-          if (fallback.error) throw new Error(fallback.error);
           setExplainResult(fallback);
         }
       } else {
         const response = await JaegerAPI.explainSpan(request);
-        if (response.error) throw new Error(response.error);
         setExplainResult(response);
       }
     } catch (error) {

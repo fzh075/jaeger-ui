@@ -442,10 +442,6 @@ export const SearchFormImpl: React.FC<ISearchFormImplProps> = ({
     setNlHint(null);
     try {
       const response = await JaegerAPI.parseNLSearch({ query: trimmedQuery });
-      if (response.error) {
-        setNlError(response.error);
-        return;
-      }
       const patch = mapParsedQueryToSearchFormPatch(response.parsed_query || {});
       setFormData(prev => {
         const next = { ...prev, ...patch };
@@ -478,7 +474,7 @@ export const SearchFormImpl: React.FC<ISearchFormImplProps> = ({
   const tz = selectedLookback === 'custom' ? new Date().toTimeString().replace(/^.*?GMT/, 'UTC') : null;
   const invalidDuration =
     validateDurationFields(formData.minDuration) || validateDurationFields(formData.maxDuration);
-  const aiNLSearchEnabled = Boolean(aiCapabilities?.nl_search);
+  const aiNLSearchEnabled = Boolean(aiCapabilities?.features?.nl_search);
   const shouldShowCapabilityError = capabilitiesLoaded && !aiNLSearchEnabled && capabilitiesError;
   const shouldShowDisabledHint = capabilitiesLoaded && !aiNLSearchEnabled && !capabilitiesError;
 

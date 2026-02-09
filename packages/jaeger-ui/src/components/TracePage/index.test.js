@@ -59,12 +59,16 @@ jest.mock('../../api/jaeger', () => ({
   default: {
     fetchAICapabilities: jest.fn(() =>
       Promise.resolve({
-        nl_search: false,
-        span_explanation: false,
-        smart_filter: false,
+        features: {
+          nl_search: false,
+          span_explanation: false,
+          smart_filter: false,
+        },
         streaming: false,
         provider: 'mock',
         model: 'mock',
+        request_timeout_ms: 30000,
+        max_input_bytes: 262144,
       })
     ),
     classifySpans: jest.fn(() => Promise.resolve({ classifications: {} })),

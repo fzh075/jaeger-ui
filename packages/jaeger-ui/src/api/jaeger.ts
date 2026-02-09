@@ -9,6 +9,7 @@ import queryString from 'query-string';
 import getConfig from '../utils/config/get-config';
 import prefixUrl from '../utils/prefix-url';
 import {
+  IApiEnvelope,
   IAICapabilities,
   IClassifyRequest,
   IClassifyResponse,
@@ -53,6 +54,13 @@ export function getMessageFromError(errData: any, status: number): string {
   }
 }
 
+function unwrapApiEnvelope<T>(payload: IApiEnvelope<T> | T): T {
+  if (payload && typeof payload === 'object' && 'data' in (payload as IApiEnvelope<T>)) {
+    return (payload as IApiEnvelope<T>).data;
+  }
+  return payload as T;
+}
+
 function getJSON(url: string, options: FetchOptions = {}): Promise<any> {
   const { query = null, ...init } = options;
   (init as any).credentials = 'same-origin';
@@ -79,6 +87,8 @@ function getJSON(url: string, options: FetchOptions = {}): Promise<any> {
       }
       if (data && Array.isArray(data.errors) && data.errors.length) {
         errorMessage = data.errors.map((err: any) => getMessageFromError(err, response.status)).join('; ');
+      } else if (data?.error?.message) {
+        errorMessage = data.error.message;
       } else {
         errorMessage = bodyText || `${response.status} - ${response.statusText}`;
       }
@@ -115,6 +125,14 @@ async function streamSSE(
 
   if (!response.ok) {
     const errorText = await response.text();
+    try {
+      const parsed = JSON.parse(errorText);
+      if (parsed?.error?.message) {
+        throw new Error(parsed.error.message);
+      }
+    } catch {
+      // Ignore JSON parsing failure and use raw text.
+    }
     throw new Error(errorText || `HTTP ${response.status} ${response.statusText}`);
   }
   if (!response.body) {
@@ -134,11 +152,27 @@ async function streamSSE(
     }
     const data = dataLines.join('\n');
     if (currentEvent === 'error') {
-      handlers.onError?.(new Error(data || 'Stream returned an error event'));
+      let message = data || 'Stream returned an error event';
+      try {
+        const parsed = JSON.parse(data);
+        message = parsed?.error?.message || message;
+      } catch {
+        // Keep the raw SSE error payload.
+      }
+      handlers.onError?.(new Error(message));
     } else if (currentEvent === 'done') {
       handlers.onDone?.();
     } else {
-      handlers.onChunk?.(data);
+      let chunk = data;
+      try {
+        const parsed = JSON.parse(data);
+        if (typeof parsed?.chunk === 'string') {
+          chunk = parsed.chunk;
+        }
+      } catch {
+        // Keep the raw chunk if model/provider returns plain text.
+      }
+      handlers.onChunk?.(chunk);
     }
     currentEvent = 'message';
     dataLines = [];
@@ -236,41 +270,43 @@ const JaegerAPI = {
     }).then((d: any) => ({ ...d, quantile: query.quantile }));
   },
   fetchAICapabilities(): Promise<IAICapabilities> {
-    return getJSON(`${AI_ANALYSIS_ROOT}capabilities`);
+    return getJSON(`${AI_ANALYSIS_ROOT}capabilities`).then((payload: IApiEnvelope<IAICapabilities>) =>
+      unwrapApiEnvelope(payload)
+    );
   },
   parseNLSearch(payload: INLSearchRequest): Promise<INLSearchResponse> {
-    return getJSON(`${AI_ANALYSIS_ROOT}search`, {
+    return getJSON(`${AI_ANALYSIS_ROOT}nl-search/parse`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),
-    });
+    }).then((response: IApiEnvelope<INLSearchResponse>) => unwrapApiEnvelope(response));
   },
   explainSpan(payload: ISpanExplainRequest): Promise<ISpanExplainResponse> {
-    return getJSON(`${AI_ANALYSIS_ROOT}explain/span`, {
+    return getJSON(`${AI_ANALYSIS_ROOT}spans/explain`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),
-    });
+    }).then((response: IApiEnvelope<ISpanExplainResponse>) => unwrapApiEnvelope(response));
   },
   explainSpanStream(
     payload: ISpanExplainRequest,
     handlers: ISSEHandlers,
     signal?: AbortSignal
   ): Promise<void> {
-    return streamSSE(`${AI_ANALYSIS_ROOT}explain/span/stream`, JSON.stringify(payload), handlers, signal);
+    return streamSSE(`${AI_ANALYSIS_ROOT}spans/explain`, JSON.stringify(payload), handlers, signal);
   },
   classifySpans(payload: IClassifyRequest): Promise<IClassifyResponse> {
-    return getJSON(`${AI_ANALYSIS_ROOT}classify`, {
+    return getJSON(`${AI_ANALYSIS_ROOT}spans/classify`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(payload),
-    });
+    }).then((response: IApiEnvelope<IClassifyResponse>) => unwrapApiEnvelope(response));
   },
 };
 
