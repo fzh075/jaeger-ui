@@ -1,25 +1,23 @@
 // Copyright (c) 2017 Uber Technologies, Inc.
 // SPDX-License-Identifier: Apache-2.0
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, Divider } from 'antd';
+import React from 'react';
+import { Divider } from 'antd';
 
 import { IoLinkOutline } from 'react-icons/io5';
 import AccordionAttributes from './AccordionAttributes';
 import AccordionEvents from './AccordionEvents';
 import AccordionLinks from './AccordionLinks';
 import AccordionText from './AccordionText';
+import AIExplainPanel from './AIExplainPanel';
 import DetailState from './DetailState';
 import { formatDuration } from '../utils';
 import CopyIcon from '../../../common/CopyIcon';
 import LabeledList from '../../../common/LabeledList';
-import JaegerAPI from '../../../../api/jaeger';
 
 import { TNil } from '../../../../types';
 import { Hyperlink } from '../../../../types/hyperlink';
 import { IOtelSpan, IAttribute, IEvent } from '../../../../types/otel';
-import { ISpanExplainResponse } from '../../../../types/ai-analysis';
-import { parseStreamedExplainResponse, spanToAISpanData } from '../../../../utils/ai-analysis';
 
 import './index.css';
 
@@ -61,10 +59,6 @@ export default function SpanDetail(props: SpanDetailProps) {
     aiExplainEnabled,
     aiStreamingEnabled,
   } = props;
-  const [explainLoading, setExplainLoading] = useState(false);
-  const [explainError, setExplainError] = useState<string | null>(null);
-  const [explainResult, setExplainResult] = useState<ISpanExplainResponse | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
 
   const { isAttributesOpen, isResourceOpen, events: eventsState, isWarningsOpen, isLinksOpen } = detailState;
   const warnings = span.warnings;
@@ -95,94 +89,6 @@ export default function SpanDetail(props: SpanDetailProps) {
     },
   ];
   const deepLinkCopyText = `${window.location.origin}${window.location.pathname}?uiFind=${span.spanID}`;
-
-  useEffect(
-    () => () => {
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort();
-      }
-    },
-    []
-  );
-
-  useEffect(() => {
-    setExplainLoading(false);
-    setExplainError(null);
-    setExplainResult(null);
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
-  }, [span.spanID]);
-
-  const handleExplain = useCallback(async () => {
-    if (!aiExplainEnabled || explainLoading) return;
-
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    setExplainLoading(true);
-    setExplainError(null);
-    setExplainResult(null);
-
-    const request = {
-      span_data: spanToAISpanData(span),
-    };
-
-    try {
-      if (aiStreamingEnabled) {
-        try {
-          let streamedText = '';
-          let streamError: Error | null = null;
-
-          await JaegerAPI.explainSpanStream(
-            request,
-            {
-              onChunk: chunk => {
-                streamedText = `${streamedText}${chunk}`;
-                setExplainResult({ explanation: streamedText });
-              },
-              onError: error => {
-                streamError = error;
-                controller.abort();
-              },
-            },
-            controller.signal
-          ).catch(error => {
-            if (!streamError) throw error;
-          });
-
-          if (streamError) {
-            throw streamError;
-          }
-
-          const parsed = parseStreamedExplainResponse(streamedText);
-          setExplainResult(parsed);
-        } catch (streamError) {
-          if ((streamError as Error).name === 'AbortError') {
-            throw streamError;
-          }
-          const fallback = await JaegerAPI.explainSpan(request);
-          setExplainResult(fallback);
-        }
-      } else {
-        const response = await JaegerAPI.explainSpan(request);
-        setExplainResult(response);
-      }
-    } catch (error) {
-      if ((error as Error).name !== 'AbortError') {
-        setExplainError((error as Error).message || 'Failed to explain span');
-      }
-    } finally {
-      if (abortControllerRef.current === controller) {
-        abortControllerRef.current = null;
-      }
-      setExplainLoading(false);
-    }
-  }, [aiExplainEnabled, aiStreamingEnabled, explainLoading, span]);
 
   return (
     <div>
@@ -249,53 +155,11 @@ export default function SpanDetail(props: SpanDetailProps) {
             useOtelTerms={useOtelTerms}
           />
         )}
-        {aiExplainEnabled && (
-          <div className="SpanDetail--aiExplain">
-            <Button
-              className="SpanDetail--aiExplainButton"
-              htmlType="button"
-              size="small"
-              loading={explainLoading}
-              disabled={explainLoading}
-              onClick={handleExplain}
-            >
-              Explain Span
-            </Button>
-            {explainError && <div className="SpanDetail--aiExplainError">{explainError}</div>}
-            {explainResult && (
-              <div className="SpanDetail--aiExplainCard">
-                {explainResult.summary && (
-                  <div className="SpanDetail--aiExplainSummary">
-                    <strong>Summary:</strong> {explainResult.summary}
-                  </div>
-                )}
-                {explainResult.explanation && (
-                  <div className="SpanDetail--aiExplainText">{explainResult.explanation}</div>
-                )}
-                {!!explainResult.possible_causes?.length && (
-                  <div className="SpanDetail--aiExplainSection">
-                    <strong>Possible Causes</strong>
-                    <ul>
-                      {explainResult.possible_causes.map(cause => (
-                        <li key={cause}>{cause}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {!!explainResult.suggestions?.length && (
-                  <div className="SpanDetail--aiExplainSection">
-                    <strong>Suggestions</strong>
-                    <ul>
-                      {explainResult.suggestions.map(suggestion => (
-                        <li key={suggestion}>{suggestion}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+        <AIExplainPanel
+          span={span}
+          aiExplainEnabled={aiExplainEnabled}
+          aiStreamingEnabled={aiStreamingEnabled}
+        />
         <small className="SpanDetail--debugInfo">
           <span className="SpanDetail--debugLabel" data-label="SpanID:" /> {span.spanID}
           <CopyIcon

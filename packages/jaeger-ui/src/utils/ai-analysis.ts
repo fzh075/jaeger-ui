@@ -14,7 +14,7 @@ import {
 import { formatDuration } from '../utils/date';
 import spanAncestorIds from './span-ancestor-ids';
 
-type ISearchFormPatch = Partial<{
+export type ISearchFormPatch = Partial<{
   service: string;
   operation: string;
   tags: string;

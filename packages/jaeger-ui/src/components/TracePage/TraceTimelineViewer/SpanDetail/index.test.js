@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 jest.mock('../utils');
-jest.mock('../../../../api/jaeger', () => ({
+jest.mock('../../../../api/ai-analysis', () => ({
   __esModule: true,
   default: {
     explainSpan: jest.fn(),
@@ -20,7 +20,7 @@ import { formatDuration } from '../utils';
 import traceGenerator from '../../../../demo/trace-generators';
 import transformTraceData from '../../../../model/transform-trace-data';
 import OtelSpanFacade from '../../../../model/OtelSpanFacade';
-import JaegerAPI from '../../../../api/jaeger';
+import AIAnalysisAPI from '../../../../api/ai-analysis';
 
 jest.mock('./AccordionAttributes', () => {
   return function MockAccordionAttributes({ label, onToggle }) {
@@ -106,11 +106,11 @@ describe('<SpanDetail>', () => {
   beforeEach(() => {
     formatDuration.mockReset();
     formatDuration.mockImplementation(duration => `${duration}ms`);
-    JaegerAPI.explainSpan.mockResolvedValue({
+    AIAnalysisAPI.explainSpan.mockResolvedValue({
       summary: 'test summary',
       explanation: 'test explanation',
     });
-    JaegerAPI.explainSpanStream.mockResolvedValue();
+    AIAnalysisAPI.explainSpanStream.mockResolvedValue();
 
     const rawTrace = traceGenerator.trace({ numberOfSpans: 1 });
     spanData = rawTrace.spans[0];
@@ -214,7 +214,7 @@ describe('<SpanDetail>', () => {
     render(<SpanDetail {...props} aiExplainEnabled />);
     fireEvent.click(screen.getByRole('button', { name: 'Explain Span' }));
 
-    await waitFor(() => expect(JaegerAPI.explainSpan).toHaveBeenCalled());
+    await waitFor(() => expect(AIAnalysisAPI.explainSpan).toHaveBeenCalled());
     expect(screen.getByText(/Summary:/)).toBeInTheDocument();
     expect(screen.getByText('test explanation')).toBeInTheDocument();
   });

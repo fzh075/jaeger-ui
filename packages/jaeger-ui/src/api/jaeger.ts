@@ -8,17 +8,6 @@ import queryString from 'query-string';
 
 import getConfig from '../utils/config/get-config';
 import prefixUrl from '../utils/prefix-url';
-import {
-  IApiEnvelope,
-  IAICapabilities,
-  IClassifyRequest,
-  IClassifyResponse,
-  INLSearchRequest,
-  INLSearchResponse,
-  ISSEHandlers,
-  ISpanExplainRequest,
-  ISpanExplainResponse,
-} from '../types/ai-analysis';
 
 dayjs.extend(_duration);
 
@@ -30,13 +19,19 @@ interface IApiError extends Error {
   httpQuery?: string;
 }
 
-type FetchOptions = {
+export type FetchOptions = {
   query?: string | Record<string, any> | null;
   method?: string;
   body?: string;
   credentials?: RequestCredentials;
   headers?: HeadersInit;
   signal?: AbortSignal;
+};
+
+export type StreamHandlers = {
+  onChunk?: (chunk: string) => void;
+  onDone?: () => void;
+  onError?: (error: Error) => void;
 };
 
 // export for tests
@@ -54,14 +49,7 @@ export function getMessageFromError(errData: any, status: number): string {
   }
 }
 
-function unwrapApiEnvelope<T>(payload: IApiEnvelope<T> | T): T {
-  if (payload && typeof payload === 'object' && 'data' in (payload as IApiEnvelope<T>)) {
-    return (payload as IApiEnvelope<T>).data;
-  }
-  return payload as T;
-}
-
-function getJSON(url: string, options: FetchOptions = {}): Promise<any> {
+export function getJSON(url: string, options: FetchOptions = {}): Promise<any> {
   const { query = null, ...init } = options;
   (init as any).credentials = 'same-origin';
   let queryStr = '';
@@ -106,10 +94,10 @@ function getJSON(url: string, options: FetchOptions = {}): Promise<any> {
   });
 }
 
-async function streamSSE(
+export async function streamSSE(
   url: string,
   body: string,
-  handlers: ISSEHandlers,
+  handlers: StreamHandlers,
   signal?: AbortSignal
 ): Promise<void> {
   const response = await fetch(url, {
@@ -219,7 +207,6 @@ async function streamSSE(
 export const DEFAULT_API_ROOT = prefixUrl('/api/');
 export const ANALYTICS_ROOT = prefixUrl('/analytics/');
 export const QUALITY_METRICS_ROOT = prefixUrl(getConfig().qualityMetrics?.apiEndpoint || '');
-export const AI_ANALYSIS_ROOT = prefixUrl('/api/ai-analysis/');
 export const DEFAULT_DEPENDENCY_LOOKBACK = dayjs.duration(1, 'weeks').asMilliseconds();
 
 const JaegerAPI = {
@@ -268,45 +255,6 @@ const JaegerAPI = {
     return getJSON(`${this.apiRoot}metrics/${metricType}`, {
       query: `${servicesName}&${queryString.stringify(query)}`,
     }).then((d: any) => ({ ...d, quantile: query.quantile }));
-  },
-  fetchAICapabilities(): Promise<IAICapabilities> {
-    return getJSON(`${AI_ANALYSIS_ROOT}capabilities`).then((payload: IApiEnvelope<IAICapabilities>) =>
-      unwrapApiEnvelope(payload)
-    );
-  },
-  parseNLSearch(payload: INLSearchRequest): Promise<INLSearchResponse> {
-    return getJSON(`${AI_ANALYSIS_ROOT}nl-search/parse`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    }).then((response: IApiEnvelope<INLSearchResponse>) => unwrapApiEnvelope(response));
-  },
-  explainSpan(payload: ISpanExplainRequest): Promise<ISpanExplainResponse> {
-    return getJSON(`${AI_ANALYSIS_ROOT}spans/explain`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    }).then((response: IApiEnvelope<ISpanExplainResponse>) => unwrapApiEnvelope(response));
-  },
-  explainSpanStream(
-    payload: ISpanExplainRequest,
-    handlers: ISSEHandlers,
-    signal?: AbortSignal
-  ): Promise<void> {
-    return streamSSE(`${AI_ANALYSIS_ROOT}spans/explain`, JSON.stringify(payload), handlers, signal);
-  },
-  classifySpans(payload: IClassifyRequest): Promise<IClassifyResponse> {
-    return getJSON(`${AI_ANALYSIS_ROOT}spans/classify`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    }).then((response: IApiEnvelope<IClassifyResponse>) => unwrapApiEnvelope(response));
   },
 };
 

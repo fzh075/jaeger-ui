@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import * as React from 'react';
-import { Button, InputRef, Switch, Tooltip } from 'antd';
+import { Button, InputRef, Tooltip } from 'antd';
 import _get from 'lodash/get';
 import _maxBy from 'lodash/maxBy';
 import { IoArrowBack, IoFileTrayFull, IoChevronForward, IoWarning } from 'react-icons/io5';
@@ -13,6 +13,7 @@ import AltViewOptions from './AltViewOptions';
 import KeyboardShortcutsHelp from './KeyboardShortcutsHelp';
 import SpanGraph from './SpanGraph';
 import TracePageSearchBar from './TracePageSearchBar';
+import NoiseFilterControl from './NoiseFilterControl';
 import { TUpdateViewRangeTimeFunction, IViewRange, ViewRangeTimeUpdate, ETraceViewType } from '../types';
 import LabeledList from '../../common/LabeledList';
 import NewWindowIcon from '../../common/NewWindowIcon';
@@ -216,36 +217,14 @@ export function TracePageHeaderFn(props: TracePageHeaderEmbedProps & { forwarded
           useOtelTerms={useOtelTerms}
         />
         {showNoiseFilter && (
-          <div className="TracePageHeader--noiseFilter">
-            <span className="TracePageHeader--noiseFilterLabel">Hide AI Noise</span>
-            <Switch
-              size="small"
-              checked={Boolean(noiseFilterEnabled)}
-              disabled={noiseFilterLoading}
-              onChange={checked => onNoiseFilterToggle?.(checked)}
-            />
-            {noiseFilterLoading && (
-              <span className="TracePageHeader--noiseFilterState">Classifying spans...</span>
-            )}
-            {!noiseFilterLoading && noiseFilterEnabled && (noiseFilterHiddenCount || 0) > 0 && (
-              <>
-                <span className="TracePageHeader--noiseFilterState">{`Hidden ${
-                  noiseFilterHiddenCount || 0
-                } spans`}</span>
-                <Button
-                  className="TracePageHeader--noiseFilterClear"
-                  htmlType="button"
-                  type="link"
-                  onClick={onClearNoiseFilter}
-                >
-                  Show all
-                </Button>
-              </>
-            )}
-            {!noiseFilterLoading && noiseFilterError && (
-              <span className="TracePageHeader--noiseFilterError">{noiseFilterError}</span>
-            )}
-          </div>
+          <NoiseFilterControl
+            enabled={noiseFilterEnabled}
+            loading={noiseFilterLoading}
+            hiddenCount={noiseFilterHiddenCount}
+            error={noiseFilterError}
+            onToggle={onNoiseFilterToggle}
+            onClear={onClearNoiseFilter}
+          />
         )}
         {showShortcutsHelp && <KeyboardShortcutsHelp className="ub-m2" />}
         {showViewOptions && (

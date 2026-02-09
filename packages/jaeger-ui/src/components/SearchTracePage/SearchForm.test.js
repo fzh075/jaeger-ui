@@ -35,7 +35,7 @@ jest.mock('../../hooks/useTraceDiscovery', () => ({
     isLoading: false,
   })),
 }));
-jest.mock('../../api/jaeger', () => ({
+jest.mock('../../api/ai-analysis', () => ({
   __esModule: true,
   default: {
     fetchAICapabilities: jest.fn(() =>
@@ -76,7 +76,7 @@ import queryString from 'query-string';
 import store from 'store';
 import * as jaegerApiActions from '../../actions/jaeger-api';
 import SearchableSelect from '../common/SearchableSelect';
-import JaegerAPI from '../../api/jaeger';
+import AIAnalysisAPI from '../../api/ai-analysis';
 
 import {
   applyAdjustTime,
@@ -596,7 +596,7 @@ describe('<SearchForm>', () => {
     fireEvent.click(getByText('Parse'));
 
     await waitFor(() =>
-      expect(JaegerAPI.parseNLSearch).toHaveBeenCalledWith({ query: 'show errors in svcA with 500' })
+      expect(AIAnalysisAPI.parseNLSearch).toHaveBeenCalledWith({ query: 'show errors in svcA with 500' })
     );
     expect(getByTestId('mock-select-service').getAttribute('data-value')).toBe('svcA');
 

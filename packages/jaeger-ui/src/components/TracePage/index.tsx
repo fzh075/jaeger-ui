@@ -48,7 +48,7 @@ import TraceStatistics from './TraceStatistics/index';
 import TraceSpanView from './TraceSpanView/index';
 import TraceFlamegraph from './TraceFlamegraph/index';
 import { StorageCapabilities, TraceGraphConfig } from '../../types/config';
-import JaegerAPI from '../../api/jaeger';
+import AIAnalysisAPI from '../../api/ai-analysis';
 import { IAICapabilities } from '../../types/ai-analysis';
 import { classificationsToHiddenSpanIDs, spanToAISpanData } from '../../utils/ai-analysis';
 
@@ -329,7 +329,7 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
 
   async fetchAICapabilities() {
     try {
-      const capabilities = await JaegerAPI.fetchAICapabilities();
+      const capabilities = await AIAnalysisAPI.fetchAICapabilities();
       if (!this._isUnmounted) {
         this.setState({
           aiCapabilities: capabilities,
@@ -365,7 +365,7 @@ export class TracePageImpl extends React.PureComponent<TProps, TState> {
       noiseHiddenSpanIDs: new Set<string>(),
     });
     try {
-      const response = await JaegerAPI.classifySpans({
+      const response = await AIAnalysisAPI.classifySpans({
         spans: activeTrace.spans.map(span => spanToAISpanData(span)),
       });
       if (this._isUnmounted) return;

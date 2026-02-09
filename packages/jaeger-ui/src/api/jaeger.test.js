@@ -20,7 +20,6 @@ import JaegerAPI, {
   DEFAULT_API_ROOT,
   DEFAULT_DEPENDENCY_LOOKBACK,
   ANALYTICS_ROOT,
-  AI_ANALYSIS_ROOT,
 } from './jaeger';
 
 const defaultOptions = {
@@ -238,71 +237,5 @@ describe('fetchMetrics', () => {
 
     const resp = await JaegerAPI.fetchMetrics(metricsType, serviceName, query);
     expect(resp.quantile).toBe(query.quantile);
-  });
-});
-
-describe('ai analysis APIs', () => {
-  it('fetchAICapabilities() should GET capabilities endpoint', () => {
-    JaegerAPI.fetchAICapabilities();
-    expect(fetchMock).toHaveBeenLastCalledWith(`${AI_ANALYSIS_ROOT}capabilities`, defaultOptions);
-  });
-
-  it('parseNLSearch() should POST NL query', () => {
-    const payload = { query: 'show errors in payment-service > 2s' };
-    JaegerAPI.parseNLSearch(payload);
-    expect(fetchMock).toHaveBeenLastCalledWith(`${AI_ANALYSIS_ROOT}nl-search/parse`, {
-      ...defaultOptions,
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-  });
-
-  it('explainSpan() should POST span payload', () => {
-    const payload = {
-      span_data: {
-        trace_id: 'trace-id',
-        span_id: 'span-id',
-        service_name: 'checkout',
-        operation_name: 'POST /checkout',
-        duration: '230ms',
-        status: 'ERROR',
-      },
-    };
-    JaegerAPI.explainSpan(payload);
-    expect(fetchMock).toHaveBeenLastCalledWith(`${AI_ANALYSIS_ROOT}spans/explain`, {
-      ...defaultOptions,
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
-  });
-
-  it('classifySpans() should POST spans for classification', () => {
-    const payload = {
-      spans: [
-        {
-          trace_id: 'trace-id',
-          span_id: 'span-id',
-          service_name: 'checkout',
-          operation_name: 'POST /checkout',
-          duration: '230ms',
-          status: 'OK',
-        },
-      ],
-    };
-    JaegerAPI.classifySpans(payload);
-    expect(fetchMock).toHaveBeenLastCalledWith(`${AI_ANALYSIS_ROOT}spans/classify`, {
-      ...defaultOptions,
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
   });
 });

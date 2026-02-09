@@ -97,9 +97,3 @@ export type ISpanClassification = {
 export type IClassifyResponse = {
   classifications: Record<string, ISpanClassification>;
 };
-
-export type ISSEHandlers = {
-  onChunk?: (chunk: string) => void;
-  onDone?: () => void;
-  onError?: (error: Error) => void;
-};
