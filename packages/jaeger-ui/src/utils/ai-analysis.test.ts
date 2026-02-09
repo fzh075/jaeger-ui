@@ -19,9 +19,10 @@ describe('mapParsedQueryToSearchFormPatch()', () => {
       span_name: 'POST /checkout',
       duration_min: '2s',
       duration_max: '8s',
-      has_errors: true,
+      lookback: '1h',
       limit: 50,
       attributes: {
+        error: 'true',
         'http.status_code': '500',
       },
     });
@@ -30,9 +31,24 @@ describe('mapParsedQueryToSearchFormPatch()', () => {
     expect(patch.operation).toBe('POST /checkout');
     expect(patch.minDuration).toBe('2s');
     expect(patch.maxDuration).toBe('8s');
+    expect(patch.lookback).toBe('1h');
     expect(patch.resultsLimit).toBe('50');
     expect(patch.tags).toContain('error=true');
     expect(patch.tags).toContain('http.status_code=500');
+  });
+
+  it('maps custom time range to form date and time fields', () => {
+    const patch = mapParsedQueryToSearchFormPatch({
+      lookback: 'custom',
+      start_time_min: '2026-02-01T00:00:00Z',
+      start_time_max: '2026-02-01T01:30:00Z',
+    });
+
+    expect(patch.lookback).toBe('custom');
+    expect(patch.startDate).toBeTruthy();
+    expect(patch.startDateTime).toBeTruthy();
+    expect(patch.endDate).toBeTruthy();
+    expect(patch.endDateTime).toBeTruthy();
   });
 });
 

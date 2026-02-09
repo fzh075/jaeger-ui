@@ -30,6 +30,14 @@ export type IApiEnvelope<T> = {
 export type INLSearchRequest = {
   query: string;
   language?: string;
+  candidates?: INLSearchCandidates;
+};
+
+export type INLSearchCandidates = {
+  services?: string[];
+  operations?: string[];
+  lookbacks?: string[];
+  tag_keys?: string[];
 };
 
 export type IParsedQuery = {
@@ -37,7 +45,7 @@ export type IParsedQuery = {
   span_name?: string;
   duration_min?: string;
   duration_max?: string;
-  has_errors?: boolean;
+  lookback?: string;
   start_time_min?: string;
   start_time_max?: string;
   attributes?: Record<string, string>;

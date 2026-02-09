@@ -28,6 +28,7 @@ import LoadingIndicator from '../common/LoadingIndicator';
 import { useConfig } from '../../hooks/useConfig';
 import { useServices, useSpanNames } from '../../hooks/useTraceDiscovery';
 import { ReduxState } from '../../types';
+import { INLSearchCandidates } from '../../types/ai-analysis';
 import { SearchQuery } from '../../types/search';
 import { fetchedState } from '../../constants';
 import { ISearchFormPatch } from '../../utils/ai-analysis';
@@ -36,6 +37,7 @@ const FormItem = Form.Item;
 const Option = Select.Option;
 
 const ADJUST_TIME_ENABLED_KEY = 'jaeger-ui/search-adjust-time-enabled';
+const defaultNLTagKeyCandidates = ['error', 'http.status_code', 'http.method', 'span.kind', 'db.system'];
 
 interface TimeStampParams {
   startDate: string;
@@ -77,6 +79,28 @@ export function convTagsLogfmt(tags: string | null | undefined): string | null {
     }
   });
   return JSON.stringify(data);
+}
+
+function dedupeNonEmpty(values: string[]): string[] {
+  return Array.from(new Set(values.map(v => v.trim()).filter(Boolean)));
+}
+
+export function buildNLTagKeyCandidates(tags: string | null | undefined): string[] {
+  const deduped = new Set(defaultNLTagKeyCandidates);
+  if (!tags) {
+    return Array.from(deduped).sort();
+  }
+  try {
+    const parsed = logfmtParser.parse(tags);
+    Object.keys(parsed).forEach(key => {
+      if (key) {
+        deduped.add(key);
+      }
+    });
+  } catch {
+    // Ignore malformed logfmt input; keep fallback keys only.
+  }
+  return Array.from(deduped).sort();
 }
 
 export function lookbackToTimestamp(lookback: string, from: Date | number): number {
@@ -156,7 +180,7 @@ const lookbackOptions: ILookbackOption[] = [
   },
 ];
 
-export const optionsWithinMaxLookback = memoizeOne((maxLookback: ILookbackOption) => {
+const lookbackOptionsWithinMaxLookback = memoizeOne((maxLookback: ILookbackOption) => {
   const now = new Date();
   const minTimestamp = lookbackToTimestamp(maxLookback.value, now);
   const lookbackToTimestampMap = new Map<string, number>();
@@ -174,6 +198,15 @@ export const optionsWithinMaxLookback = memoizeOne((maxLookback: ILookbackOption
       options.splice(lastInRangeIndex, 1, maxLookback);
     }
   }
+  return options;
+});
+
+export const lookbackValuesWithinMaxLookback = memoizeOne((maxLookback: ILookbackOption) => {
+  return lookbackOptionsWithinMaxLookback(maxLookback).map(({ value }) => value);
+});
+
+export const optionsWithinMaxLookback = memoizeOne((maxLookback: ILookbackOption) => {
+  const options = lookbackOptionsWithinMaxLookback(maxLookback);
   return options.map(({ label, value }) => (
     <Option key={value} value={value}>
       {`Last ${label}`}
@@ -381,6 +414,18 @@ export const SearchFormImpl: React.FC<ISearchFormImplProps> = ({
     () => Array.from(new Set((spanNamesData || []).map(op => op.name))).sort(),
     [spanNamesData]
   );
+  const lookbackCandidates = useMemo(() => {
+    const values = searchMaxLookback ? lookbackValuesWithinMaxLookback(searchMaxLookback) : [];
+    return dedupeNonEmpty(values.concat('custom'));
+  }, [searchMaxLookback]);
+  const nlCandidates = useMemo<INLSearchCandidates>(() => {
+    return {
+      services: dedupeNonEmpty(services),
+      operations: dedupeNonEmpty(['all'].concat(spanNames)),
+      lookbacks: lookbackCandidates,
+      tag_keys: buildNLTagKeyCandidates(formData.tags),
+    };
+  }, [services, spanNames, lookbackCandidates, formData.tags]);
 
   const [adjustTimeEnabled, setAdjustTimeEnabled] = useState<boolean>(() => {
     const storedAdjustTimeEnabled = store.get(ADJUST_TIME_ENABLED_KEY);
@@ -432,7 +477,7 @@ export const SearchFormImpl: React.FC<ISearchFormImplProps> = ({
 
   return (
     <Form layout="vertical" onSubmitCapture={handleSubmit}>
-      <NLSearchBox submitting={submitting} onApplyPatch={applyNLSearchPatch} />
+      <NLSearchBox submitting={submitting} onApplyPatch={applyNLSearchPatch} candidates={nlCandidates} />
       <FormItem
         label={
           <span>

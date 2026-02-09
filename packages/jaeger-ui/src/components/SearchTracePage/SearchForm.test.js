@@ -56,10 +56,11 @@ jest.mock('../../api/ai-analysis', () => ({
       Promise.resolve({
         parsed_query: {
           service_name: 'svcA',
-          has_errors: true,
           attributes: {
+            error: 'true',
             'http.status_code': '500',
           },
+          lookback: '1h',
         },
         confidence: 0.9,
       })
@@ -595,14 +596,41 @@ describe('<SearchForm>', () => {
     await waitFor(() => expect(getByText('Parse')).not.toBeDisabled());
     fireEvent.click(getByText('Parse'));
 
-    await waitFor(() =>
-      expect(AIAnalysisAPI.parseNLSearch).toHaveBeenCalledWith({ query: 'show errors in svcA with 500' })
-    );
+    await waitFor(() => expect(AIAnalysisAPI.parseNLSearch).toHaveBeenCalled());
+    expect(AIAnalysisAPI.parseNLSearch).toHaveBeenCalledWith({
+      query: 'show errors in svcA with 500',
+      candidates: expect.objectContaining({
+        services: ['svcA', 'svcB'],
+        operations: ['all', 'A', 'B'],
+        lookbacks: expect.arrayContaining(['1h', '24h', '2d', 'custom']),
+        tag_keys: expect.arrayContaining(['error', 'http.status_code']),
+      }),
+    });
     expect(getByTestId('mock-select-service').getAttribute('data-value')).toBe('svcA');
 
     const tagsInput = container.querySelector('input[name="tags"]');
     expect(tagsInput.value).toContain('error=true');
     expect(tagsInput.value).toContain('http.status_code=500');
+  });
+
+  it('shows low confidence warning but still backfills fields', async () => {
+    AIAnalysisAPI.parseNLSearch.mockResolvedValueOnce({
+      parsed_query: {
+        service_name: 'svcA',
+        attributes: { error: 'true' },
+      },
+      confidence: 0.6,
+      explanation: 'ambiguous operation',
+    });
+    const { container, getByText, getByTestId } = render(<SearchForm {...defaultProps} />);
+    const nlInput = container.querySelector('input[placeholder*="payment-service"]');
+    fireEvent.change(nlInput, { target: { value: 'show me errors' } });
+
+    await waitFor(() => expect(getByText('Parse')).not.toBeDisabled());
+    fireEvent.click(getByText('Parse'));
+
+    await waitFor(() => expect(getByTestId('mock-select-service').getAttribute('data-value')).toBe('svcA'));
+    expect(container.textContent).toContain('Low confidence parse');
   });
 
   it('prevents default form submission behavior', async () => {

@@ -92,6 +92,11 @@ SPDX-License-Identifier: Apache-2.0
   margin-top: 6px;
 }
 
+.SearchForm--nlHintWarning {
+  color: var(--feedback-warning);
+  font-weight: 600;
+}
+
 /* Reduce the default Ant Design Form.Item margin to make the form more compact */
 .SearchTracePage--find .ant-form-item {
   margin-bottom: 12px;

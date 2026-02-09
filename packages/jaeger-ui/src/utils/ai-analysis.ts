@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import { stringify as logfmtStringify } from 'logfmt/lib/stringify';
+import dayjs from 'dayjs';
 
 import { IAttribute, AttributeValue, IEvent, IOtelSpan, IOtelTrace } from '../types/otel';
 import {
@@ -17,6 +18,11 @@ import spanAncestorIds from './span-ancestor-ids';
 export type ISearchFormPatch = Partial<{
   service: string;
   operation: string;
+  lookback: string;
+  startDate: string;
+  startDateTime: string;
+  endDate: string;
+  endDateTime: string;
   tags: string;
   minDuration: string;
   maxDuration: string;
@@ -33,6 +39,17 @@ function coerceRecordToStringMap(input: Record<string, string> | undefined): Rec
     },
     {} as Record<string, string>
   );
+}
+
+function normalizeCustomTimeToFormFields(timeRaw: string): { date: string; clock: string } | null {
+  const parsed = dayjs(timeRaw);
+  if (!parsed.isValid()) {
+    return null;
+  }
+  return {
+    date: parsed.format('YYYY-MM-DD'),
+    clock: parsed.format('HH:mm'),
+  };
 }
 
 function attributeValueToString(value: AttributeValue): string {
@@ -63,12 +80,23 @@ export function mapParsedQueryToSearchFormPatch(parsed: IParsedQuery): ISearchFo
 
   if (parsed.service_name) patch.service = parsed.service_name;
   if (parsed.span_name) patch.operation = parsed.span_name;
+  if (parsed.lookback) patch.lookback = parsed.lookback;
   if (parsed.duration_min) patch.minDuration = parsed.duration_min;
   if (parsed.duration_max) patch.maxDuration = parsed.duration_max;
   if (parsed.limit && parsed.limit > 0) patch.resultsLimit = String(parsed.limit);
 
+  if (parsed.lookback === 'custom') {
+    const start = parsed.start_time_min ? normalizeCustomTimeToFormFields(parsed.start_time_min) : null;
+    const end = parsed.start_time_max ? normalizeCustomTimeToFormFields(parsed.start_time_max) : null;
+    if (start && end) {
+      patch.startDate = start.date;
+      patch.startDateTime = start.clock;
+      patch.endDate = end.date;
+      patch.endDateTime = end.clock;
+    }
+  }
+
   const tagsData = coerceRecordToStringMap(parsed.attributes);
-  if (parsed.has_errors) tagsData.error = 'true';
   if (Object.keys(tagsData).length) {
     try {
       patch.tags = logfmtStringify(tagsData);
