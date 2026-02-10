@@ -37,7 +37,6 @@ const FormItem = Form.Item;
 const Option = Select.Option;
 
 const ADJUST_TIME_ENABLED_KEY = 'jaeger-ui/search-adjust-time-enabled';
-const defaultNLTagKeyCandidates = ['error', 'http.status_code', 'http.method', 'span.kind', 'db.system'];
 
 interface TimeStampParams {
   startDate: string;
@@ -83,24 +82,6 @@ export function convTagsLogfmt(tags: string | null | undefined): string | null {
 
 function dedupeNonEmpty(values: string[]): string[] {
   return Array.from(new Set(values.map(v => v.trim()).filter(Boolean)));
-}
-
-export function buildNLTagKeyCandidates(tags: string | null | undefined): string[] {
-  const deduped = new Set(defaultNLTagKeyCandidates);
-  if (!tags) {
-    return Array.from(deduped).sort();
-  }
-  try {
-    const parsed = logfmtParser.parse(tags);
-    Object.keys(parsed).forEach(key => {
-      if (key) {
-        deduped.add(key);
-      }
-    });
-  } catch {
-    // Ignore malformed logfmt input; keep fallback keys only.
-  }
-  return Array.from(deduped).sort();
 }
 
 export function lookbackToTimestamp(lookback: string, from: Date | number): number {
@@ -423,9 +404,8 @@ export const SearchFormImpl: React.FC<ISearchFormImplProps> = ({
       services: dedupeNonEmpty(services),
       operations: dedupeNonEmpty(['all'].concat(spanNames)),
       lookbacks: lookbackCandidates,
-      tag_keys: buildNLTagKeyCandidates(formData.tags),
     };
-  }, [services, spanNames, lookbackCandidates, formData.tags]);
+  }, [services, spanNames, lookbackCandidates]);
 
   const [adjustTimeEnabled, setAdjustTimeEnabled] = useState<boolean>(() => {
     const storedAdjustTimeEnabled = store.get(ADJUST_TIME_ENABLED_KEY);

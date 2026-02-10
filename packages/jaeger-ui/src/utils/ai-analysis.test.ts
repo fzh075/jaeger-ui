@@ -21,7 +21,7 @@ describe('mapParsedQueryToSearchFormPatch()', () => {
       duration_max: '8s',
       lookback: '1h',
       limit: 50,
-      attributes: {
+      tags: {
         error: 'true',
         'http.status_code': '500',
       },

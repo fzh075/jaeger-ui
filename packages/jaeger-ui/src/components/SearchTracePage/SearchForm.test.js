@@ -56,7 +56,7 @@ jest.mock('../../api/ai-analysis', () => ({
       Promise.resolve({
         parsed_query: {
           service_name: 'svcA',
-          attributes: {
+          tags: {
             error: 'true',
             'http.status_code': '500',
           },
@@ -603,7 +603,6 @@ describe('<SearchForm>', () => {
         services: ['svcA', 'svcB'],
         operations: ['all', 'A', 'B'],
         lookbacks: expect.arrayContaining(['1h', '24h', '2d', 'custom']),
-        tag_keys: expect.arrayContaining(['error', 'http.status_code']),
       }),
     });
     expect(getByTestId('mock-select-service').getAttribute('data-value')).toBe('svcA');
@@ -617,7 +616,7 @@ describe('<SearchForm>', () => {
     AIAnalysisAPI.parseNLSearch.mockResolvedValueOnce({
       parsed_query: {
         service_name: 'svcA',
-        attributes: { error: 'true' },
+        tags: { error: 'true' },
       },
       confidence: 0.6,
       explanation: 'ambiguous operation',

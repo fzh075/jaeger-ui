@@ -29,7 +29,6 @@ export type IApiEnvelope<T> = {
 
 export type INLSearchRequest = {
   query: string;
-  language?: string;
   candidates?: INLSearchCandidates;
 };
 
@@ -37,7 +36,7 @@ export type INLSearchCandidates = {
   services?: string[];
   operations?: string[];
   lookbacks?: string[];
-  tag_keys?: string[];
+  tags?: string[];
 };
 
 export type IParsedQuery = {
@@ -48,7 +47,7 @@ export type IParsedQuery = {
   lookback?: string;
   start_time_min?: string;
   start_time_max?: string;
-  attributes?: Record<string, string>;
+  tags?: Record<string, string>;
   limit?: number;
 };
 
@@ -61,7 +60,7 @@ export type INLSearchResponse = {
 export type ISpanEventData = {
   name: string;
   timestamp: string;
-  attributes?: Record<string, string>;
+  tags?: Record<string, string>;
 };
 
 export type ISpanData = {
@@ -72,7 +71,7 @@ export type ISpanData = {
   duration: string;
   status: string;
   status_message?: string;
-  attributes?: Record<string, string>;
+  tags?: Record<string, string>;
   events?: ISpanEventData[];
   parent_span_id?: string;
   children?: number;

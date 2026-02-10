@@ -96,7 +96,7 @@ export function mapParsedQueryToSearchFormPatch(parsed: IParsedQuery): ISearchFo
     }
   }
 
-  const tagsData = coerceRecordToStringMap(parsed.attributes);
+  const tagsData = coerceRecordToStringMap(parsed.tags);
   if (Object.keys(tagsData).length) {
     try {
       patch.tags = logfmtStringify(tagsData);
@@ -112,7 +112,7 @@ export function spanEventToAIEvent(event: IEvent): ISpanEventData {
   return {
     name: event.name,
     timestamp: String(event.timestamp),
-    attributes: attributesToMap(event.attributes),
+    tags: attributesToMap(event.attributes),
   };
 }
 
@@ -125,7 +125,7 @@ export function spanToAISpanData(span: IOtelSpan): ISpanData {
     duration: formatDuration(span.duration),
     status: span.status.code,
     status_message: span.status.message,
-    attributes: attributesToMap(span.attributes),
+    tags: attributesToMap(span.attributes),
     events: (span.events || []).map(spanEventToAIEvent),
     parent_span_id: span.parentSpanID,
     children: span.childSpans.length,

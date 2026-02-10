@@ -26,6 +26,7 @@ export default function NLSearchBox(props: TProps) {
     confidence: number;
     explanation?: string;
     lowConfidence: boolean;
+    customTimeRange: boolean;
   } | null>(null);
   const [aiCapabilities, setAiCapabilities] = useState<IAICapabilities | null>(null);
   const [capabilitiesError, setCapabilitiesError] = useState<string | null>(null);
@@ -68,6 +69,7 @@ export default function NLSearchBox(props: TProps) {
         confidence,
         explanation: response.explanation,
         lowConfidence: confidence < LOW_CONFIDENCE_THRESHOLD,
+        customTimeRange: response.parsed_query?.lookback === 'custom',
       });
     } catch (error) {
       setNlError((error as Error).message || 'Failed to parse natural language query');
@@ -116,7 +118,10 @@ export default function NLSearchBox(props: TProps) {
         <div className={`SearchForm--nlHint${nlHint.lowConfidence ? ' SearchForm--nlHintWarning' : ''}`}>
           {nlHint.lowConfidence ? 'Low confidence parse: ' : 'Parsed with '}
           {(nlHint.confidence * 100).toFixed(0)}% confidence
-          {nlHint.lowConfidence ? '. Please verify service, tags, and time filters' : ''}
+          {nlHint.lowConfidence ? '. Please verify service, operation, tags, lookback, and time filters' : ''}
+          {nlHint.lowConfidence && nlHint.customTimeRange
+            ? '; custom start/end time may require manual correction'
+            : ''}
           {nlHint.explanation ? `: ${nlHint.explanation}` : '.'}
         </div>
       )}
