@@ -401,9 +401,9 @@ export const SearchFormImpl: React.FC<ISearchFormImplProps> = ({
   }, [searchMaxLookback]);
   const nlCandidates = useMemo<INLSearchCandidates>(() => {
     return {
-      services: dedupeNonEmpty(services),
-      operations: dedupeNonEmpty(['all'].concat(spanNames)),
-      lookbacks: lookbackCandidates,
+      service_name: dedupeNonEmpty(services),
+      operation_name: dedupeNonEmpty(['all'].concat(spanNames)),
+      lookback: lookbackCandidates,
     };
   }, [services, spanNames, lookbackCandidates]);
 

@@ -600,9 +600,9 @@ describe('<SearchForm>', () => {
     expect(AIAnalysisAPI.parseNLSearch).toHaveBeenCalledWith({
       query: 'show errors in svcA with 500',
       candidates: expect.objectContaining({
-        services: ['svcA', 'svcB'],
-        operations: ['all', 'A', 'B'],
-        lookbacks: expect.arrayContaining(['1h', '24h', '2d', 'custom']),
+        service_name: ['svcA', 'svcB'],
+        operation_name: ['all', 'A', 'B'],
+        lookback: expect.arrayContaining(['1h', '24h', '2d', 'custom']),
       }),
     });
     expect(getByTestId('mock-select-service').getAttribute('data-value')).toBe('svcA');

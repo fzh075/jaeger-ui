@@ -33,9 +33,9 @@ export type INLSearchRequest = {
 };
 
 export type INLSearchCandidates = {
-  services?: string[];
-  operations?: string[];
-  lookbacks?: string[];
+  service_name?: string[];
+  operation_name?: string[];
+  lookback?: string[];
   tags?: string[];
 };
 
