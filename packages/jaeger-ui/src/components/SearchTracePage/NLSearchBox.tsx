@@ -85,7 +85,7 @@ export default function NLSearchBox(props: TProps) {
   return (
     <FormItem
       label="Natural Language"
-      validateStatus={nlError ? 'error' : undefined}
+      validateStatus={nlError ? 'error' : ''}
       help={
         nlError || (shouldShowCapabilityError ? `AI assistant unavailable: ${capabilitiesError}` : undefined)
       }

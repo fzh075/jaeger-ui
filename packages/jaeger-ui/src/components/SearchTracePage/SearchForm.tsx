@@ -414,7 +414,7 @@ export const SearchFormImpl: React.FC<ISearchFormImplProps> = ({
 
   const handleChange = useCallback((fieldData: Partial<ISearchFormFields>) => {
     setFormData(prev => {
-      const nextFormData = { ...prev, ...fieldData };
+      const nextFormData: Partial<ISearchFormFields> = { ...prev, ...fieldData };
       if (fieldData.service) {
         nextFormData.operation = DEFAULT_OPERATION;
       }
@@ -429,8 +429,9 @@ export const SearchFormImpl: React.FC<ISearchFormImplProps> = ({
 
   const applyNLSearchPatch = useCallback((patch: ISearchFormPatch) => {
     setFormData(prev => {
-      const next = { ...prev, ...patch };
-      if (patch.service && !patch.operation) {
+      const { service: patchService, operation: patchOperation } = patch;
+      const next: Partial<ISearchFormFields> = { ...prev, ...patch };
+      if (patchService && !patchOperation) {
         next.operation = DEFAULT_OPERATION;
       }
       return next;
@@ -464,7 +465,7 @@ export const SearchFormImpl: React.FC<ISearchFormImplProps> = ({
             Service <span className="SearchForm--labelCount">({services.length})</span>
           </span>
         }
-        validateStatus={servicesError ? 'error' : undefined}
+        validateStatus={servicesError ? 'error' : ''}
         help={servicesError ? `Error loading services: ${(servicesError as Error).message}` : undefined}
       >
         <SearchableSelect
@@ -489,7 +490,7 @@ export const SearchFormImpl: React.FC<ISearchFormImplProps> = ({
             <span className="SearchForm--labelCount">({spanNames.length})</span>
           </span>
         }
-        validateStatus={spanNamesError ? 'error' : undefined}
+        validateStatus={spanNamesError ? 'error' : ''}
         help={spanNamesError ? `Error loading operations: ${(spanNamesError as Error).message}` : undefined}
       >
         <SearchableSelect
@@ -887,7 +888,7 @@ export function mapStateToProps(state: ReduxState) {
 }
 
 export function mapDispatchToProps(dispatch: Dispatch) {
-  const { searchTraces } = bindActionCreators(jaegerApiActions, dispatch);
+  const { searchTraces } = bindActionCreators({ searchTraces: jaegerApiActions.searchTraces }, dispatch);
   return {
     searchTraces,
     submitFormHandler: (
