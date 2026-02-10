@@ -41,7 +41,7 @@ export type INLSearchCandidates = {
 
 export type IParsedQuery = {
   service_name?: string;
-  span_name?: string;
+  operation_name?: string;
   duration_min?: string;
   duration_max?: string;
   lookback?: string;

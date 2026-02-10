@@ -77,9 +77,11 @@ function attributesToMap(attributes: ReadonlyArray<IAttribute> | undefined): Rec
 
 export function mapParsedQueryToSearchFormPatch(parsed: IParsedQuery): ISearchFormPatch {
   const patch: ISearchFormPatch = {};
+  const legacySpanName = (parsed as IParsedQuery & { span_name?: string }).span_name;
+  const operationName = parsed.operation_name || legacySpanName;
 
   if (parsed.service_name) patch.service = parsed.service_name;
-  if (parsed.span_name) patch.operation = parsed.span_name;
+  if (operationName) patch.operation = operationName;
   if (parsed.lookback) patch.lookback = parsed.lookback;
   if (parsed.duration_min) patch.minDuration = parsed.duration_min;
   if (parsed.duration_max) patch.maxDuration = parsed.duration_max;

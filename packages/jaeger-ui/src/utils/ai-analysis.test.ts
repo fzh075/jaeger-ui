@@ -16,7 +16,7 @@ describe('mapParsedQueryToSearchFormPatch()', () => {
   it('maps parsed fields to search form fields', () => {
     const patch = mapParsedQueryToSearchFormPatch({
       service_name: 'payment-service',
-      span_name: 'POST /checkout',
+      operation_name: 'POST /checkout',
       duration_min: '2s',
       duration_max: '8s',
       lookback: '1h',
@@ -49,6 +49,14 @@ describe('mapParsedQueryToSearchFormPatch()', () => {
     expect(patch.startDateTime).toBeTruthy();
     expect(patch.endDate).toBeTruthy();
     expect(patch.endDateTime).toBeTruthy();
+  });
+
+  it('supports legacy span_name field for backward compatibility', () => {
+    const patch = mapParsedQueryToSearchFormPatch({
+      span_name: 'POST /legacy',
+    } as unknown as Parameters<typeof mapParsedQueryToSearchFormPatch>[0]);
+
+    expect(patch.operation).toBe('POST /legacy');
   });
 });
 
